@@ -16,8 +16,8 @@ public enum Module {
             "Effect times", "Time left below the effect icons", Category.HUD, true, 0.99, 0.35),
     TOTEMS("Totem-Zähler", "Wie viele Totems du noch hast",
             "Totem counter", "How many totems you have left", Category.HUD, true, 0.5, 0.75),
-    MUSIC("Musik", "Welches Lied gerade läuft",
-            "Music", "The song that is playing", Category.HUD, true, 0.99, 0.98),
+    MUSIC("Musik", "Dein Lied im Spiel",
+            "Music", "Your song in the game", Category.HUD, true, 0.99, 0.98),
 
     ZOOM("Zoom", "Taste halten",
             "Zoom", "Hold the key", Category.OPTIK, true),

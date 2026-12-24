@@ -17,7 +17,9 @@ import java.util.List;
 public final class Dances {
     public static final List<String> ALL = List.of(
             "wave", "hop", "robot", "flow", "spin", "disco", "nod", "jack", "winner", "sway",
-            "ballet", "box", "swim", "heli", "kick");
+            "ballet", "box", "swim", "heli", "kick",
+            "lsign", "dab", "salto", "shuffle", "twist", "zombie", "chicken", "guitar", "drums", "pushup",
+            "moon", "egypt", "cheer", "pump", "laola");
 
     private static final float PI = (float) Math.PI;
     private static final Pose POSE = new Pose();
@@ -30,14 +32,15 @@ public final class Dances {
 
     /** Winkel im Bogenmaß. y zeigt nach unten, rechts ist aus Sicht der Figur. */
     private static final class Pose {
-        float up, yaw, roll;
+        float up, yaw, roll, pitch, pivot, side;
         float headX, headY, headZ;
         float rax, ray, raz, lax, lay, laz;
         float rlx, rlz, llx, llz;
 
         void clear() {
-            up = yaw = roll = headX = headY = headZ = 0;
+            up = yaw = roll = pitch = side = headX = headY = headZ = 0;
             rax = ray = lax = lay = rlx = rlz = llx = llz = 0;
+            pivot = 24;
             raz = 0.08F;
             laz = -0.08F;
         }
@@ -63,6 +66,21 @@ public final class Dances {
             case "swim" -> Lang.t("Schwimmer", "Swimmer");
             case "heli" -> Lang.t("Propeller", "Propeller");
             case "kick" -> "Kick";
+            case "lsign" -> Lang.t("L-Tanz", "L dance");
+            case "dab" -> "Dab";
+            case "salto" -> Lang.t("Salto", "Backflip");
+            case "shuffle" -> "Shuffle";
+            case "twist" -> "Twist";
+            case "zombie" -> "Zombie";
+            case "chicken" -> Lang.t("Huhn", "Chicken");
+            case "guitar" -> Lang.t("Gitarre", "Guitar");
+            case "drums" -> Lang.t("Schlagzeug", "Drums");
+            case "pushup" -> Lang.t("Liegestütz", "Push-ups");
+            case "moon" -> "Moonwalk";
+            case "egypt" -> Lang.t("Pharao", "Pharaoh");
+            case "cheer" -> Lang.t("Jubel", "Cheer");
+            case "pump" -> Lang.t("Pumpen", "Fist pump");
+            case "laola" -> Lang.t("La Ola", "Stadium");
             default -> id;
         };
     }
@@ -142,8 +160,12 @@ public final class Dances {
         pose(id, time, p);
         ModelPart root = model.root();
         // Zur Seite kippen, ohne dass die Füße wegrutschen: Drehpunkt ist der Boden.
-        root.x += 24.0F * (float) Math.sin(p.roll);
-        root.y += 24.0F * (1.0F - (float) Math.cos(p.roll)) - p.up;
+        float v = p.pivot;
+        float standing = (float) (Math.cos(p.roll) * Math.cos(p.pitch));
+        root.x += v * (float) (Math.sin(p.roll) * Math.cos(p.pitch)) + p.side;
+        root.y += v * (1.0F - standing) - p.up;
+        root.z -= v * (float) Math.sin(p.pitch);
+        root.xRot = p.pitch;
         root.yRot = p.yaw;
         root.zRot = p.roll;
         model.head.setRotation(p.headX, p.headY, p.headZ);
@@ -286,6 +308,151 @@ public final class Dances {
                 p.headX = -0.2F;
                 p.up = 1.2F * beat;
             }
+            case "lsign" -> {
+                // Hand an der Stirn, dazu locker von Bein zu Bein.
+                p.rax = -2.35F;
+                p.ray = -0.45F;
+                p.raz = 0.0F;
+                p.laz = -0.55F + 0.35F * s;
+                p.side = 2.5F * s;
+                p.roll = 0.10F * s;
+                p.rlz = 0.45F * Math.max(0, s);
+                p.llz = -0.45F * Math.max(0, -s);
+                p.up = 1.6F * beat;
+                p.headZ = -0.14F * s;
+            }
+            case "dab" -> {
+                float k = Math.clamp(sin(w * 0.5F) * 5.0F, -1.0F, 1.0F);
+                p.raz = 0.55F + 1.45F * k;
+                p.rax = -0.9F * Math.max(0, -k);
+                p.laz = -0.55F + 1.45F * k;
+                p.lax = -0.9F * Math.max(0, k);
+                p.headX = 0.45F;
+                p.headZ = 0.35F * k;
+                p.headY = 0.5F * k;
+                p.roll = 0.08F * k;
+            }
+            case "salto" -> {
+                float turn = t * 0.75F % 1.0F;
+                float air = Math.clamp((turn - 0.25F) / 0.55F, 0.0F, 1.0F);
+                p.pivot = 12;
+                p.pitch = -2 * PI * air;
+                p.up = 20.0F * sin(PI * air);
+                p.rax = p.lax = -PI * Math.min(1, turn * 4) * (1 - air);
+                p.rlx = p.llx = -0.9F * sin(PI * air);
+            }
+            case "shuffle" -> {
+                float q = w * 1.2F;
+                p.side = 3.0F * sin(q * 0.5F);
+                p.rlx = 0.75F * sin(q);
+                p.llx = -p.rlx;
+                p.rlz = 0.2F * Math.abs(sin(q));
+                p.llz = -p.rlz;
+                p.rax = -0.8F - 0.5F * sin(q);
+                p.lax = -0.8F + 0.5F * sin(q);
+                p.up = 2.0F * Math.abs(sin(q));
+            }
+            case "twist" -> {
+                p.yaw = 0.55F * s;
+                p.rax = -1.2F + 0.3F * s;
+                p.lax = -1.2F - 0.3F * s;
+                p.headY = -0.55F * s;
+                p.rlz = 0.15F;
+                p.llz = -0.15F;
+                p.side = 1.2F * s;
+            }
+            case "zombie" -> {
+                p.rax = -1.5F + 0.2F * sin(w * 0.6F);
+                p.lax = -1.5F - 0.2F * sin(w * 0.6F);
+                p.roll = 0.12F * sin(w * 0.6F);
+                p.headZ = 0.35F * sin(w * 0.6F + 0.6F);
+                p.rlx = 0.35F * sin(w * 0.6F);
+                p.llx = -p.rlx;
+            }
+            case "chicken" -> {
+                float flap = Math.abs(sin(w * 2));
+                p.raz = 0.3F + 0.9F * flap;
+                p.laz = -p.raz;
+                p.rax = p.lax = 0.5F;
+                p.headX = 0.35F * sin(w * 2);
+                p.rlx = -0.5F * Math.max(0, s);
+                p.llx = -0.5F * Math.max(0, -s);
+                p.up = 1.0F * flap;
+            }
+            case "guitar" -> {
+                p.lax = -1.25F;
+                p.lay = -0.35F + 0.1F * sin(w * 0.5F);
+                p.laz = -0.5F;
+                p.rax = -0.75F + 0.35F * sin(w * 2);
+                p.ray = -0.55F;
+                p.raz = 0;
+                p.headX = 0.25F + 0.3F * sin(w * 2);
+                p.roll = -0.08F;
+                p.llz = -0.25F;
+                p.rlz = 0.25F;
+            }
+            case "drums" -> {
+                p.rax = -1.0F - 0.55F * Math.max(0, sin(w * 2));
+                p.lax = -1.0F - 0.55F * Math.max(0, -sin(w * 2));
+                p.ray = -0.2F;
+                p.lay = 0.2F;
+                p.headX = 0.2F * sin(w * 2);
+                p.yaw = 0.2F * sin(w * 0.5F);
+                p.rlx = -0.25F * beat;
+            }
+            case "pushup" -> {
+                float down = 0.5F + 0.5F * sin(w * 0.8F);
+                p.pitch = 1.42F - 0.12F * (1 - down);
+                p.up = 5.0F - 3.0F * down;
+                p.rax = p.lax = -1.5F;
+                p.raz = 0.25F + 0.5F * down;
+                p.laz = -p.raz;
+                p.headX = -0.6F;
+            }
+            case "moon" -> {
+                p.rlx = 0.55F * sin(w * 0.8F);
+                p.llx = -p.rlx;
+                p.yaw = PI / 2;
+                p.side = 5.0F * sin(w * 0.2F);
+                p.rax = -0.3F * sin(w * 0.8F);
+                p.lax = -p.rax;
+                p.headX = 0.2F;
+                p.roll = 0.06F;
+            }
+            case "egypt" -> {
+                float a = snap(w * 0.5F);
+                p.raz = PI / 2 + 0.5F * a;
+                p.laz = -PI / 2 + 0.5F * a;
+                p.headY = 0.7F * a;
+                p.side = 2.0F * a;
+                p.rlx = 0.2F * a;
+                p.llx = -p.rlx;
+            }
+            case "cheer" -> {
+                p.up = 6.0F * beat;
+                p.raz = 2.6F + 0.3F * sin(w * 3);
+                p.laz = -2.6F + 0.3F * sin(w * 3);
+                p.rlx = 0.5F * beat;
+                p.llx = 0.5F * beat;
+                p.headX = -0.25F;
+            }
+            case "pump" -> {
+                p.rax = -2.6F + 0.7F * Math.abs(sin(w));
+                p.raz = 0.15F;
+                p.laz = -0.5F;
+                p.lay = 0.5F;
+                p.up = 1.8F * beat;
+                p.headX = 0.25F * beat;
+                p.yaw = 0.25F * sin(w * 0.25F);
+            }
+            case "laola" -> {
+                float k = Math.max(0, sin(w * 0.6F));
+                p.raz = 0.1F + 2.8F * k;
+                p.laz = -p.raz;
+                p.up = 4.0F * k * k;
+                p.side = 2.0F * sin(w * 0.3F);
+                p.headX = 0.25F - 0.5F * k;
+            }
             default -> {
                 float a = Math.max(0, s);
                 float b = Math.max(0, -s);
@@ -301,6 +468,8 @@ public final class Dances {
         // Weicher Anfang, sonst springen die Arme.
         float in = Math.min(1.0F, t * 5.0F);
         p.up *= in;
+        p.side *= in;
+        p.pitch *= in;
         p.roll *= in;
         p.rax *= in;
         p.lax *= in;
@@ -325,9 +494,12 @@ public final class Dances {
         m.pushMatrix();
         m.translate(cx, top + (8 - p.up) * size);
         m.scale(size, size);
-        m.translate(0, 24);
+        m.translate(p.side, p.pivot);
         m.rotate(p.roll);
-        m.translate(0, -24);
+        // Nach vorne oder hinten gekippt sieht die flache Figur kürzer aus.
+        float tall = (float) Math.cos(p.pitch);
+        m.scale(1, Math.abs(tall) < 0.3F ? 0.3F : tall);
+        m.translate(0, -p.pivot);
         m.scale(front ? width : -width, 1);
         limb(g, -2, 12, p.rlx, 0, p.rlz, 0, 0xFF4C4851);
         limb(g, 2, 12, p.llx, 0, p.llz, 0, 0xFF56525B);

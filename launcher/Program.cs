@@ -62,6 +62,12 @@ namespace NxLauncher
                     {
                         form.BuildCheck();
                     }
+                    string link = Path.Combine(args[1], "test.lnk");
+                    SelfInstall.Shortcut(link, Application.ExecutablePath);
+                    if (!File.Exists(link))
+                    {
+                        throw new InvalidOperationException("Das Desktop-Symbol geht nicht.");
+                    }
                     return 0;
                 }
                 catch (Exception e)
@@ -72,6 +78,15 @@ namespace NxLauncher
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            if (args.Length == 1 && args[0] == "--uninstall")
+            {
+                SelfInstall.Uninstall();
+                return 0;
+            }
+            if (SelfInstall.Run())
+            {
+                return 0;
+            }
             Application.Run(new MainForm(false));
             return 0;
         }

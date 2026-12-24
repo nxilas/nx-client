@@ -34,6 +34,9 @@ public final class Config {
                 m.x = Math.clamp(o.get("x").getAsDouble(), 0.0, 1.0);
                 m.y = Math.clamp(o.get("y").getAsDouble(), 0.0, 1.0);
             }
+            if (root.has("musicPlace")) {
+                Music.place = Math.floorMod(root.get("musicPlace").getAsInt(), 3);
+            }
             int version = root.has("version") ? root.get("version").getAsInt() : 1;
             if (version < 3 && Module.ARMOR.x == 0.99 && Module.ARMOR.y == 0.95) {
                 // Unten rechts steht jetzt die Musik.
@@ -53,6 +56,7 @@ public final class Config {
     public static void save() {
         JsonObject root = new JsonObject();
         root.addProperty("version", 3);
+        root.addProperty("musicPlace", Music.place);
         for (Module m : Module.values()) {
             JsonObject o = new JsonObject();
             o.addProperty("enabled", m.enabled);

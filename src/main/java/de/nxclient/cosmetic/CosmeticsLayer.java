@@ -6,6 +6,7 @@ import de.nxclient.NxClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -24,8 +25,11 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
     /** Kanten etwas dunkler als die Fläche. */
     private static final int EDGE = 0xFFC8C8D0;
 
-    public CosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
+    private final ElytraCape elytra;
+
+    public CosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent, EntityRendererProvider.Context context) {
         super(parent);
+        this.elytra = new ElytraCape(context);
     }
 
     @Override
@@ -43,6 +47,10 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
         if (!look.aura().isEmpty() && !player.isSpectator()) {
             aura(poseStack, collector, light, look.aura(), state);
         }
+        poseStack.pushPose();
+        getParentModel().root().translateAndRotate(poseStack);
+        this.elytra.submit(poseStack, collector, light, state);
+        poseStack.popPose();
         if (!look.wings().isEmpty()) {
             poseStack.pushPose();
             getParentModel().root().translateAndRotate(poseStack);

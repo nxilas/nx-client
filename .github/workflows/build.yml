@@ -63,6 +63,14 @@ jobs:
           $j = Get-Content -Raw "$t/minecraft/launcher_profiles.json" | ConvertFrom-Json
           if ($j.profiles.'nx-client'.name -ne 'Nx Client' -or $j.profiles.alt.name -ne 'Alt') { throw 'Profil fehlt' }
           if ((Get-ChildItem "$t/nx/mods/*.jar").Count -ne 2) { throw 'Mods fehlen' }
+          Start-Process -FilePath "$PWD/out/Nx-Launcher.exe" -Wait
+          $app = "$env:LOCALAPPDATA/Programs/Nx Client/Nx-Launcher.exe"
+          Start-Sleep 4
+          if (-not (Test-Path $app)) { throw 'App nicht installiert' }
+          if (-not (Test-Path ([Environment]::GetFolderPath('DesktopDirectory') + '/Nx Client.lnk'))) { throw 'Desktop-Symbol fehlt' }
+          $l = Get-Process Nx-Launcher -ErrorAction SilentlyContinue
+          if (-not $l) { throw 'Installierte App laeuft nicht' }
+          $l | Stop-Process
       - uses: actions/upload-artifact@v4
         with:
           name: Nx-Launcher

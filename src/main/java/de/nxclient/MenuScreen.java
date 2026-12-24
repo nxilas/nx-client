@@ -56,6 +56,8 @@ public class MenuScreen extends Screen {
             g.drawString(this.font, c.title(), x + 14, ty + 6, Ui.TEXT, false);
             ty += 23;
         }
+        Ui.button(g, Lang.t("Farben", "Colors"), x + 6, y + H - 95, SIDE - 8, 20,
+                Ui.inside(mouseX, mouseY, x + 6, y + H - 95, SIDE - 8, 20));
         Ui.button(g, Lang.t("Fadenkreuz", "Crosshair"), x + 6, y + H - 72, SIDE - 8, 20,
                 Ui.inside(mouseX, mouseY, x + 6, y + H - 72, SIDE - 8, 20));
         Ui.button(g, Lang.t("Kosmetik", "Cosmetics"), x + 6, y + H - 49, SIDE - 8, 20,
@@ -95,7 +97,8 @@ public class MenuScreen extends Screen {
 
     /** Text im Feld neben dem Schalter oder null. */
     private static String extra(Module m) {
-        return key(m) != null ? Keys.label(key(m)) : m == Module.CROSSHAIR ? Lang.t("Ändern", "Edit") : null;
+        return key(m) != null ? Keys.label(key(m)) : m == Module.CROSSHAIR ? Lang.t("Ändern", "Edit")
+                : m == Module.MUSIC ? Music.placeName() : null;
     }
 
     @Override
@@ -129,6 +132,11 @@ public class MenuScreen extends Screen {
             }
             ty += 23;
         }
+        if (Ui.inside(mx, my, x + 6, y + H - 95, SIDE - 8, 20)) {
+            Ui.click();
+            Minecraft.getInstance().setScreen(new PaintScreen(this));
+            return true;
+        }
         if (Ui.inside(mx, my, x + 6, y + H - 72, SIDE - 8, 20)) {
             Ui.click();
             Minecraft.getInstance().setScreen(new CrosshairScreen(this));
@@ -158,6 +166,12 @@ public class MenuScreen extends Screen {
                     return true;
                 }
                 String label = extra(m);
+                if (m == Module.MUSIC && mx < right - 32 && mx >= right - 35 - (this.font.width(label) + 12)) {
+                    Music.place = (Music.place + 1) % 3;
+                    Config.save();
+                    Ui.click();
+                    return true;
+                }
                 if (key(m) != null && mx < right - 32 && mx >= right - 35 - (this.font.width(label) + 12)) {
                     Keys.choose(key(m));
                     Ui.click();

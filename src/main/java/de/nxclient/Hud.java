@@ -132,6 +132,9 @@ public final class Hud {
     /** Lied und Künstler mit kleinen hüpfenden Balken. Ohne Musik steht da nichts. */
     private static Box music(GuiGraphics g, boolean preview) {
         Music.Song song = Music.song();
+        if (!preview && Music.inWorld()) {
+            return null;
+        }
         if (song == null) {
             if (!preview) {
                 return null;

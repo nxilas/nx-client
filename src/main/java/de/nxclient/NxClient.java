@@ -31,6 +31,7 @@ public class NxClient implements ClientModInitializer {
         Lang.load();
         Config.load();
         Crosshair.load();
+        Paints.load();
         Cosmetics.load();
 
         Keys.register();
@@ -45,7 +46,7 @@ public class NxClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(NxClient::tick);
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             if (renderer instanceof AvatarRenderer<?> avatar) {
-                helper.register(new CosmeticsLayer(avatar));
+                helper.register(new CosmeticsLayer(avatar, context));
             }
         });
         MaceThroughWeb.register();

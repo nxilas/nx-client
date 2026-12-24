@@ -1,6 +1,7 @@
 package de.nxclient.mixin;
 
 import de.nxclient.MaceHitboxes;
+import de.nxclient.Music;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.debug.DebugRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,5 +15,6 @@ public class DebugRendererMixin {
     @Inject(method = "emitGizmos", at = @At("TAIL"))
     private void nxclient$hitboxes(Frustum frustum, double x, double y, double z, float partialTick, CallbackInfo ci) {
         MaceHitboxes.emit(partialTick);
+        Music.emit(partialTick);
     }
 }
