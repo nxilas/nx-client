@@ -35,6 +35,7 @@ public class NxClient implements ClientModInitializer {
     public void onInitializeClient() {
         Lang.load();
         Config.load();
+        Crosshair.load();
         Cosmetics.load();
 
         KeyMapping.Category category = KeyMapping.Category.register(id("main"));
@@ -45,6 +46,11 @@ public class NxClient implements ClientModInitializer {
 
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("hud"),
                 (graphics, tracker) -> Hud.renderInGame(graphics));
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (graphics, tracker) -> {
+            if (!Crosshair.renderInGame(graphics)) {
+                original.render(graphics, tracker);
+            }
+        });
         ClientTickEvents.END_CLIENT_TICK.register(NxClient::tick);
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             if (renderer instanceof AvatarRenderer<?> avatar) {

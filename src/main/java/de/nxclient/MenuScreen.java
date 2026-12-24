@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 /** Das Client-Menü (rechte Umschalttaste). */
 public class MenuScreen extends Screen {
     private static final int W = 310;
-    private static final int H = 206;
+    private static final int H = 232;
     private static final int SIDE = 78;
     private static final int ROW = 26;
 
@@ -54,6 +54,8 @@ public class MenuScreen extends Screen {
             g.drawString(this.font, c.title(), x + 14, ty + 6, Ui.TEXT, false);
             ty += 23;
         }
+        Ui.button(g, Lang.t("Fadenkreuz", "Crosshair"), x + 6, y + H - 72, SIDE - 8, 20,
+                Ui.inside(mouseX, mouseY, x + 6, y + H - 72, SIDE - 8, 20));
         Ui.button(g, Lang.t("Kosmetik", "Cosmetics"), x + 6, y + H - 49, SIDE - 8, 20,
                 Ui.inside(mouseX, mouseY, x + 6, y + H - 49, SIDE - 8, 20));
         Ui.button(g, Lang.t("HUD ordnen", "Edit HUD"), x + 6, y + H - 26, SIDE - 8, 20,
@@ -95,6 +97,11 @@ public class MenuScreen extends Screen {
                 return true;
             }
             ty += 23;
+        }
+        if (Ui.inside(mx, my, x + 6, y + H - 72, SIDE - 8, 20)) {
+            Ui.click();
+            Minecraft.getInstance().setScreen(new CrosshairScreen(this));
+            return true;
         }
         if (Ui.inside(mx, my, x + 6, y + H - 49, SIDE - 8, 20)) {
             Ui.click();

@@ -14,6 +14,8 @@ public enum Module {
             "Armor", "Armor with durability", Category.HUD, true, 0.99, 0.95),
     POTIONS("Tränke", "Aktive Effekte mit Restzeit",
             "Potions", "Active effects with time", Category.HUD, true, 0.99, 0.35),
+    TOTEMS("Totem-Zähler", "Wie viele Totems du noch hast",
+            "Totem counter", "How many totems you have left", Category.HUD, true, 0.5, 0.75),
 
     ZOOM("Zoom", "Taste V halten",
             "Zoom", "Hold the V key", Category.OPTIK, true),
@@ -21,6 +23,12 @@ public enum Module {
             "Fullbright", "Everything bright, even caves", Category.OPTIK, false),
     TITLE("Startbildschirm", "Nx-Startbildschirm statt Original",
             "Title screen", "Nx title screen", Category.OPTIK, true),
+    NO_SHAKE("Kein Wackeln", "Bild bleibt ruhig bei Schaden",
+            "No shaking", "Steady view when hurt", Category.OPTIK, true),
+    HITBOX("Mace-Hitboxen", "Wenn ein Mace in der Hotbar ist",
+            "Mace hitboxes", "When a mace is in your hotbar", Category.OPTIK, true),
+    CROSSHAIR("Eigenes Fadenkreuz", "Aussuchen: Knopf links unten",
+            "Custom crosshair", "Choose it at the bottom left", Category.OPTIK, false),
 
     P_TOTEM("Totem-Partikel", "Beim Totem-Pop",
             "Totem particles", "When a totem pops", Category.PARTICLES, true),

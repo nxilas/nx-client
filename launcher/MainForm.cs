@@ -546,6 +546,7 @@ namespace NxLauncher
 
         private async Task CheckUpdate()
         {
+            bool installing = false;
             try
             {
                 Updater.CleanUp();
@@ -554,19 +555,26 @@ namespace NxLauncher
                 {
                     return;
                 }
-                DialogResult answer = MessageBox.Show(this,
-                    L.T("Es gibt eine neue Version vom Nx Launcher. Jetzt installieren?", "There is a new version of the Nx Launcher. Install it now?"),
-                    "Nx Launcher", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-                if (answer == DialogResult.Yes)
+                if (busy)
                 {
-                    status.Text = L.T("Update wird geladen ...", "Downloading update ...");
-                    await Updater.Install(update);
+                    // Gerade startet das Spiel, dann lieber beim nächsten Mal.
+                    return;
                 }
+                installing = true;
+                busy = true;
+                play.Enabled = false;
+                status.Text = L.T("Neue Version wird geladen, der Launcher startet gleich neu ...", "Loading a new version, the launcher restarts in a moment ...");
+                await Updater.Install(update);
             }
             catch (Exception ex)
             {
                 // Ohne Internet soll der Launcher trotzdem normal laufen.
                 status.Text = L.T("Update-Suche nicht möglich: ", "Could not check for updates: ") + ex.Message;
+                if (installing)
+                {
+                    busy = false;
+                    play.Enabled = true;
+                }
             }
         }
 

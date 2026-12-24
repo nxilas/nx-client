@@ -18,6 +18,8 @@ import net.minecraft.world.entity.player.Player;
 /** Zeichnet Flügel, Hüte und Auren an den Spieler. Maße in Pixeln, 16 Pixel = 1 Block, y zeigt nach unten. */
 public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     private static final Identifier CLOTH = NxClient.id("textures/cloth.png");
+    private static final float[][] CORNERS = new float[4][5];
+    private static int cornerCount;
     private static final int FULL_LIGHT = 0xF000F0;
     /** Kanten etwas dunkler als die Fläche. */
     private static final int EDGE = 0xFFC8C8D0;
@@ -88,7 +90,8 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
         float[] sin = new float[cell + 1];
         float[] cos = new float[cell + 1];
         cx[0] = 0.4F / 16.0F;
-        cz[0] = 3.2F / 16.0F;
+        // Über einem Brustpanzer sitzen die Flügel etwas weiter hinten.
+        cz[0] = (state.chestEquipment.isEmpty() ? 3.2F : 4.2F) / 16.0F;
         for (int i = 0; i <= cell; i++) {
             float angle = base + bend * i / cell;
             sin[i] = (float) Math.sin(angle);
@@ -210,9 +213,31 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
         }
     }
 
+    /** Sammelt vier Ecken und gibt sie so aus, dass die Vorderseite zur Lichtrichtung passt. */
     static void vertex(PoseStack.Pose pose, VertexConsumer out, float x, float y, float z, float u, float v,
-                               int light, int color, float nx, float ny, float nz) {
-        out.addVertex(pose, x, y, z).setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(light).setNormal(pose, nx, ny, nz);
+                       int light, int color, float nx, float ny, float nz) {
+        float[] c = CORNERS[cornerCount++];
+        c[0] = x;
+        c[1] = y;
+        c[2] = z;
+        c[3] = u;
+        c[4] = v;
+        if (cornerCount < 4) {
+            return;
+        }
+        cornerCount = 0;
+        // Minecraft beleuchtet Rückseiten umgekehrt. Falsch herum gedrehte Flächen wären sonst fast schwarz.
+        float ax = CORNERS[2][0] - CORNERS[0][0];
+        float ay = CORNERS[2][1] - CORNERS[0][1];
+        float az = CORNERS[2][2] - CORNERS[0][2];
+        float bx = CORNERS[3][0] - CORNERS[1][0];
+        float by = CORNERS[3][1] - CORNERS[1][1];
+        float bz = CORNERS[3][2] - CORNERS[1][2];
+        float facing = (ay * bz - az * by) * nx + (az * bx - ax * bz) * ny + (ax * by - ay * bx) * nz;
+        for (int i = 0; i < 4; i++) {
+            float[] p = CORNERS[facing < 0 ? 3 - i : i];
+            out.addVertex(pose, p[0], p[1], p[2]).setColor(color).setUv(p[3], p[4]).setOverlay(OverlayTexture.NO_OVERLAY)
+                    .setLight(light).setNormal(pose, nx, ny, nz);
+        }
     }
 }

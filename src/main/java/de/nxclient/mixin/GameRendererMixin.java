@@ -1,5 +1,6 @@
 package de.nxclient.mixin;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import de.nxclient.Module;
 import de.nxclient.NxClient;
 import net.minecraft.client.Camera;
@@ -12,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Zoom (nur Welt, nicht Hand) und Totem-Animation. */
+/** Zoom (nur Welt, nicht Hand), Totem-Animation und kein Wackeln bei Schaden. */
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
@@ -20,6 +21,13 @@ public class GameRendererMixin {
                                CallbackInfoReturnable<Float> cir) {
         if (useFovSetting) {
             cir.setReturnValue(NxClient.applyZoom(cir.getReturnValueF()));
+        }
+    }
+
+    @Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
+    private void nxclient$noShake(PoseStack poseStack, float partialTick, CallbackInfo ci) {
+        if (Module.NO_SHAKE.enabled) {
+            ci.cancel();
         }
     }
 

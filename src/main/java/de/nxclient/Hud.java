@@ -8,6 +8,7 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,8 @@ public final class Hud {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND
     };
     private static final int KEY = 20;
+    /** Die rote 0 erscheint nur, wenn man vorher Totems hatte. */
+    private static boolean hadTotem;
 
     /** Eine Textzeile mit Farbe und (bei Rüstung) einem Gegenstand davor. */
     private record Line(ItemStack item, String text, int color) {
@@ -31,7 +34,13 @@ public final class Hud {
 
     public static void renderInGame(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui || mc.screen instanceof HudEditorScreen
+        if (mc.player == null) {
+            return;
+        }
+        if (mc.player.isDeadOrDying()) {
+            hadTotem = false;
+        }
+        if (mc.options.hideGui || mc.screen instanceof HudEditorScreen
                 || mc.getDebugOverlay().showDebugScreen()) {
             return;
         }
@@ -48,6 +57,9 @@ public final class Hud {
             Box box = place(g, m, KEY * 3 + 4, KEY * 2 + 32);
             keys(g, box.x(), box.y());
             return box;
+        }
+        if (m == Module.TOTEMS) {
+            return totems(g, preview);
         }
         List<Line> lines = lines(m, preview);
         if (lines.isEmpty()) {
@@ -75,6 +87,24 @@ public final class Hud {
                 y += 17;
             }
         }
+        return box;
+    }
+
+    /** Totem-Bild mit Zahl. Beim letzten Totem wird die Zahl rot. */
+    private static Box totems(GuiGraphics g, boolean preview) {
+        Minecraft mc = Minecraft.getInstance();
+        int count = preview ? 3 : 0;
+        if (mc.player != null) {
+            count = mc.player.getInventory().countItem(Items.TOTEM_OF_UNDYING);
+            hadTotem |= count > 0;
+        }
+        if (count == 0 && !hadTotem && !preview) {
+            return null;
+        }
+        String text = String.valueOf(count);
+        Box box = place(g, Module.TOTEMS, 22 + Ui.font().width(text), 16);
+        g.renderItem(new ItemStack(Items.TOTEM_OF_UNDYING), box.x(), box.y());
+        g.drawString(Ui.font(), text, box.x() + 18, box.y() + 5, count <= 1 ? 0xFFFF5C5C : Ui.TEXT, true);
         return box;
     }
 
