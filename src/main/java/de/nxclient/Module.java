@@ -2,49 +2,81 @@ package de.nxclient;
 
 /** Alle Funktionen des Clients. fx/fy = Startposition im HUD (0 = links/oben, 1 = rechts/unten). */
 public enum Module {
-    FPS("FPS", "Bilder pro Sekunde", Category.HUD, true, 0.01, 0.02),
-    COORDS("Koordinaten", "Deine Position und Blickrichtung", Category.HUD, true, 0.01, 0.09),
-    PING("Ping", "Verbindung zum Server", Category.HUD, true, 0.01, 0.16),
-    KEYS("Tastenanzeige", "WASD, Maus und Leertaste", Category.HUD, true, 0.01, 0.45),
-    ARMOR("Rüstung", "Rüstung mit Haltbarkeit", Category.HUD, true, 0.99, 0.95),
-    POTIONS("Tränke", "Aktive Effekte mit Restzeit", Category.HUD, true, 0.99, 0.35),
+    FPS("FPS", "Bilder pro Sekunde",
+            "FPS", "Frames per second", Category.HUD, true, 0.01, 0.02),
+    COORDS("Koordinaten", "Deine Position und Blickrichtung",
+            "Coordinates", "Your position and direction", Category.HUD, true, 0.01, 0.09),
+    PING("Ping", "Verbindung zum Server",
+            "Ping", "Connection to the server", Category.HUD, true, 0.01, 0.16),
+    KEYS("Tastenanzeige", "WASD, Maus und Leertaste",
+            "Keystrokes", "WASD, mouse and space", Category.HUD, true, 0.01, 0.45),
+    ARMOR("Rüstung", "Rüstung mit Haltbarkeit",
+            "Armor", "Armor with durability", Category.HUD, true, 0.99, 0.95),
+    POTIONS("Tränke", "Aktive Effekte mit Restzeit",
+            "Potions", "Active effects with time", Category.HUD, true, 0.99, 0.35),
 
-    ZOOM("Zoom", "Taste V halten", Category.OPTIK, true),
-    FULLBRIGHT("Fullbright", "Alles hell, auch in Höhlen", Category.OPTIK, false),
-    TITLE("Startbildschirm", "Nx-Startbildschirm statt Original", Category.OPTIK, true),
+    ZOOM("Zoom", "Taste V halten",
+            "Zoom", "Hold the V key", Category.OPTIK, true),
+    FULLBRIGHT("Fullbright", "Alles hell, auch in Höhlen",
+            "Fullbright", "Everything bright, even caves", Category.OPTIK, false),
+    TITLE("Startbildschirm", "Nx-Startbildschirm statt Original",
+            "Title screen", "Nx title screen", Category.OPTIK, true),
 
-    P_TOTEM("Totem-Partikel", "Beim Totem-Pop", Category.PARTICLES, true),
-    P_TOTEM_ITEM("Totem-Animation", "Großes Totem auf dem Bildschirm", Category.PARTICLES, true),
-    P_ROCKET("Raketen", "Spur und Feuerwerk", Category.PARTICLES, true),
-    P_EXPLOSION("Explosionen", "TNT, Kristalle, Windkugeln", Category.PARTICLES, true),
-    P_HIT("Treffer", "Crits, Schaden, Schwerthieb", Category.PARTICLES, true),
-    P_POTION("Trank-Partikel", "Blasen von Effekten", Category.PARTICLES, true),
+    P_TOTEM("Totem-Partikel", "Beim Totem-Pop",
+            "Totem particles", "When a totem pops", Category.PARTICLES, true),
+    P_TOTEM_ITEM("Totem-Animation", "Großes Totem auf dem Bildschirm",
+            "Totem animation", "Big totem on your screen", Category.PARTICLES, true),
+    P_ROCKET("Raketen", "Spur und Feuerwerk",
+            "Rockets", "Trail and fireworks", Category.PARTICLES, true),
+    P_EXPLOSION("Explosionen", "TNT, Kristalle, Windkugeln",
+            "Explosions", "TNT, crystals, wind charges", Category.PARTICLES, true),
+    P_HIT("Treffer", "Crits, Schaden, Schwerthieb",
+            "Hits", "Crits, damage, sweeping", Category.PARTICLES, true),
+    P_POTION("Trank-Partikel", "Blasen von Effekten",
+            "Potion particles", "Effect bubbles", Category.PARTICLES, true),
 
-    FLY("Fliegen", "2x Leertaste, wie im Kreativmodus", Category.MOVE, false),
-    SPEED("Speed", "Doppelt so schnell laufen", Category.MOVE, false),
-    JUMP("Hoch springen", "Fast 3 Blöcke hoch", Category.MOVE, false),
-    NOFALL("Kein Fallschaden", "Aus jeder Höhe landen", Category.MOVE, false),
+    FLY("Fliegen", "2x Leertaste, wie im Kreativmodus",
+            "Fly", "Double-tap space, like creative", Category.MOVE, false),
+    SPEED("Speed", "Doppelt so schnell laufen",
+            "Speed", "Run twice as fast", Category.MOVE, false),
+    JUMP("Hoch springen", "Fast 3 Blöcke hoch",
+            "High jump", "Almost 3 blocks high", Category.MOVE, false),
+    NOFALL("Kein Fallschaden", "Aus jeder Höhe landen",
+            "No fall damage", "Land from any height", Category.MOVE, false),
 
-    GOD("Unsterblich", "Kein Schaden, wie Kreativ", Category.FIGHT, false),
-    REACH("Mehr Reichweite", "3 Blöcke weiter schlagen", Category.FIGHT, false),
-    MACE("Mace durch Netze", "Durch Spinnweben schlagen", Category.FIGHT, false),
-    BREAK("Schnell abbauen", "5x so schnell", Category.FIGHT, false);
+    GOD("Unsterblich", "Kein Schaden, wie Kreativ",
+            "Invincible", "No damage, like creative", Category.FIGHT, false),
+    REACH("Mehr Reichweite", "3 Blöcke weiter schlagen",
+            "More reach", "Hit 3 blocks further", Category.FIGHT, false),
+    MACE("Mace durch Netze", "Durch Spinnweben schlagen",
+            "Mace through webs", "Hit through cobwebs", Category.FIGHT, false),
+    BREAK("Schnell abbauen", "5x so schnell",
+            "Fast mining", "5x as fast", Category.FIGHT, false);
 
     public enum Category {
-        HUD("HUD", false), OPTIK("Optik", false), PARTICLES("Partikel", false), MOVE("Bewegung", true), FIGHT("Kampf", true);
+        HUD("HUD", "HUD", false), OPTIK("Optik", "Visuals", false), PARTICLES("Partikel", "Particles", false),
+        MOVE("Bewegung", "Movement", true), FIGHT("Kampf", "Combat", true);
 
-        public final String title;
+        private final String de;
+        private final String en;
         /** Wahr bei Cheats, die nur in der eigenen Welt laufen. */
         public final boolean solo;
 
-        Category(String title, boolean solo) {
-            this.title = title;
+        Category(String de, String en, boolean solo) {
+            this.de = de;
+            this.en = en;
             this.solo = solo;
+        }
+
+        public String title() {
+            return Lang.t(de, en);
         }
     }
 
-    public final String title;
-    public final String info;
+    private final String title;
+    private final String info;
+    private final String titleEn;
+    private final String infoEn;
     public final Category category;
     public final double defaultX;
     public final double defaultY;
@@ -53,18 +85,28 @@ public enum Module {
     public double x;
     public double y;
 
-    Module(String title, String info, Category category, boolean enabled) {
-        this(title, info, category, enabled, 0, 0);
+    Module(String title, String info, String titleEn, String infoEn, Category category, boolean enabled) {
+        this(title, info, titleEn, infoEn, category, enabled, 0, 0);
     }
 
-    Module(String title, String info, Category category, boolean enabled, double x, double y) {
+    Module(String title, String info, String titleEn, String infoEn, Category category, boolean enabled, double x, double y) {
         this.title = title;
         this.info = info;
+        this.titleEn = titleEn;
+        this.infoEn = infoEn;
         this.category = category;
         this.enabled = enabled;
         this.defaultX = x;
         this.defaultY = y;
         this.x = x;
         this.y = y;
+    }
+
+    public String title() {
+        return Lang.t(title, titleEn);
+    }
+
+    public String info() {
+        return Lang.t(info, infoEn);
     }
 }

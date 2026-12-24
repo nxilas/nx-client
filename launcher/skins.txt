@@ -1,0 +1,40 @@
+street_violet|Lila Hoodie|Purple hoodie
+street_jacket|Schwarze Jacke|Black jacket
+street_phones|Kopfhörer|Headphones
+street_green|College-Jacke|Varsity jacket
+street_blue|Blauer Hoodie|Blue hoodie
+street_stripes|Ringelpulli|Striped sweater
+street_pink|Pinke Haare|Pink hair
+street_denim|Jeansjacke|Denim jacket
+street_beanie|Mütze|Beanie
+street_white|Weiße Jacke|White jacket
+street_night|Lila Nacht|Purple night
+street_hood|Kapuze Rot|Red hood
+ninja_0|Ninja Rot|Ninja red
+ninja_1|Ninja Lila|Ninja purple
+ninja_2|Ninja Blau|Ninja blue
+ninja_3|Ninja Grün|Ninja green
+astro_0|Astronaut Orange|Astronaut orange
+astro_1|Astronaut Lila|Astronaut purple
+astro_2|Astronaut Türkis|Astronaut cyan
+robot_0|Roboter Türkis|Robot cyan
+robot_1|Roboter Rot|Robot red
+robot_2|Roboter Lila|Robot purple
+robot_3|Roboter Gold|Robot gold
+knight_0|Ritter Silber|Knight silver
+knight_1|Ritter Schwarz|Knight black
+knight_2|Ritter Gold|Knight gold
+knight_3|Ritter Eis|Knight ice
+suit_0|Anzug Schwarz|Suit black
+suit_1|Anzug Blau|Suit blue
+suit_2|Anzug Lila|Suit purple
+suit_3|Anzug Weiß|Suit white
+fox|Fuchs|Fox
+panda|Panda|Panda
+frog|Frosch|Frog
+cat|Schwarze Katze|Black cat
+bunny|Hase|Bunny
+bear|Bär|Bear
+duck|Ente|Duck
+penguin|Pinguin|Penguin
+dragon|Drache|Dragon

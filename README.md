@@ -15,6 +15,8 @@ Rotes X? Lade dort `fehler-log` oder `fehler-log-launcher` herunter und schick d
 
 Kein Lauf unter Actions? Dann fehlt `.github`. Klicke auf **Add file > Create new file**, nenne die Datei `.github/workflows/build.yml` und füge den Inhalt der gleichnamigen Datei aus der ZIP ein.
 
+Fertige Versionen zum Weitergeben an Freunde: https://github.com/nxilas/nx-client/releases/latest
+
 ## 2. Spielen
 
 1. Schließe den Minecraft Launcher.
@@ -40,7 +42,9 @@ Der Nx Client hat einen eigenen Ordner: `%appdata%\.nxclient`. Deine normalen We
 
 ## Funktionen
 
-- **Launcher:** Schnell beitreten mit Spielerzahl und Ping (bis zu 6 Server), Zusatz-Mods für mehr FPS, Arbeitsspeicher einstellen.
+- **49 Capes, 40 Skins, 40 Flügel, 40 Hüte und 45 Auren:** alles kostenlos. Capes und Skins im Launcher, der Rest im Spiel unter Nx Menü > Kosmetik.
+- **Farbe, Sprache und automatische Updates:** im Launcher unter Einstellungen.
+- **Launcher:** Schnell beitreten mit Spielerzahl und Ping (bis zu 6 Server), Mods von Modrinth suchen, installieren, ein- und ausschalten, Arbeitsspeicher einstellen.
 - **HUD:** FPS, Koordinaten, Ping, Tastenanzeige, Rüstung, Tränke. Mit „HUD ordnen“ verschiebst du alles mit der Maus.
 - **Optik:** Zoom, Fullbright, eigener Startbildschirm. Frag auf Servern nach, ob Fullbright erlaubt ist.
 - **Partikel:** Totem, Totem-Animation, Raketen, Explosionen, Treffer und Tränke einzeln ausschalten.

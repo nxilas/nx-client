@@ -1,5 +1,6 @@
 package de.nxclient;
 
+import de.nxclient.cosmetic.CosmeticsScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -50,16 +51,18 @@ public class MenuScreen extends Screen {
         for (Module.Category c : Module.Category.values()) {
             boolean hover = Ui.inside(mouseX, mouseY, x + 6, ty, SIDE - 12, 20);
             g.fill(x + 6, ty, x + SIDE - 6, ty + 20, c == tab ? Ui.ACCENT_DARK : hover ? Ui.ROW_HOVER : Ui.ROW);
-            g.drawString(this.font, c.title, x + 14, ty + 6, Ui.TEXT, false);
+            g.drawString(this.font, c.title(), x + 14, ty + 6, Ui.TEXT, false);
             ty += 23;
         }
-        Ui.button(g, "HUD ordnen", x + 6, y + H - 26, SIDE - 8, 20,
+        Ui.button(g, Lang.t("Kosmetik", "Cosmetics"), x + 6, y + H - 49, SIDE - 8, 20,
+                Ui.inside(mouseX, mouseY, x + 6, y + H - 49, SIDE - 8, 20));
+        Ui.button(g, Lang.t("HUD ordnen", "Edit HUD"), x + 6, y + H - 26, SIDE - 8, 20,
                 Ui.inside(mouseX, mouseY, x + 6, y + H - 26, SIDE - 8, 20));
 
         int rx = x + SIDE;
         int rw = W - SIDE - 8;
-        String hint = tab.solo ? "Nur in deiner eigenen Welt"
-                : tab == Module.Category.PARTICLES ? "Lila = sichtbar, grau = aus" : "Klicken zum Ein- und Ausschalten";
+        String hint = tab.solo ? Lang.t("Nur in deiner eigenen Welt", "Only in your own world")
+                : tab == Module.Category.PARTICLES ? Lang.t("Farbig = sichtbar, grau = aus", "Colored = visible, gray = off") : Lang.t("Klicken zum Ein- und Ausschalten", "Click to turn on and off");
         g.drawString(this.font, hint, rx, y + 10, Ui.MUTED, false);
         int ry = y + 30;
         for (Module m : Module.values()) {
@@ -68,8 +71,8 @@ public class MenuScreen extends Screen {
             }
             boolean hover = Ui.inside(mouseX, mouseY, rx, ry, rw, ROW);
             g.fill(rx, ry, rx + rw, ry + ROW, hover ? Ui.ROW_HOVER : Ui.ROW);
-            g.drawString(this.font, m.title, rx + 7, ry + 4, Ui.TEXT, false);
-            g.drawString(this.font, m.info, rx + 7, ry + 14, Ui.MUTED, false);
+            g.drawString(this.font, m.title(), rx + 7, ry + 4, Ui.TEXT, false);
+            g.drawString(this.font, m.info(), rx + 7, ry + 14, Ui.MUTED, false);
             Ui.toggle(g, rx + rw - 29, ry + 7, m.enabled);
             ry += ROW + 2;
         }
@@ -92,6 +95,11 @@ public class MenuScreen extends Screen {
                 return true;
             }
             ty += 23;
+        }
+        if (Ui.inside(mx, my, x + 6, y + H - 49, SIDE - 8, 20)) {
+            Ui.click();
+            Minecraft.getInstance().setScreen(new CosmeticsScreen(this));
+            return true;
         }
         if (Ui.inside(mx, my, x + 6, y + H - 26, SIDE - 8, 20)) {
             Ui.click();

@@ -58,7 +58,7 @@ namespace NxLauncher
             bool isNew = !File.Exists(config);
             if (isNew)
             {
-                status("Nx Client wird für den Direktstart eingerichtet ...");
+                status(L.T("Nx Client wird für den Direktstart eingerichtet ...", "Setting up Nx Client for direct start ..."));
                 Directory.CreateDirectory(GameDir);
                 if (Directory.Exists(oldGame))
                 {

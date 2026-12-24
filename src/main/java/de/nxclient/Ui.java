@@ -8,8 +8,8 @@ import net.minecraft.sounds.SoundEvents;
 
 /** Farben und kleine Zeichenhilfen. Farben sind 0xAARRGGBB. */
 public final class Ui {
-    public static final int ACCENT = 0xFF9A4DFF;
-    public static final int ACCENT_DARK = 0xFF4C1F8F;
+    public static int ACCENT = 0xFF9A4DFF;
+    public static int ACCENT_DARK = 0xFF4C1F8F;
     public static final int BG_TOP = 0xFF120A1F;
     public static final int BG_BOTTOM = 0xFF050308;
     public static final int PANEL = 0xF2110D18;
@@ -21,6 +21,12 @@ public final class Ui {
     public static final int HUD_BG = 0x90000000;
 
     private Ui() {
+    }
+
+    /** Setzt die Farbe aus dem Nx Launcher, der dunkle Ton ist halb so hell. */
+    public static void setAccent(int rgb) {
+        ACCENT = 0xFF000000 | rgb;
+        ACCENT_DARK = 0xFF000000 | rgb >> 1 & 0x7F7F7F;
     }
 
     public static Font font() {

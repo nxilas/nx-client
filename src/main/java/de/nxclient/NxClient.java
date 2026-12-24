@@ -1,14 +1,19 @@
 package de.nxclient;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import de.nxclient.cosmetic.Cosmetics;
+import de.nxclient.cosmetic.CosmeticsLayer;
+import de.nxclient.cosmetic.SkinUpload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
@@ -28,7 +33,9 @@ public class NxClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        Lang.load();
         Config.load();
+        Cosmetics.load();
 
         KeyMapping.Category category = KeyMapping.Category.register(id("main"));
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
@@ -39,6 +46,11 @@ public class NxClient implements ClientModInitializer {
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("hud"),
                 (graphics, tracker) -> Hud.renderInGame(graphics));
         ClientTickEvents.END_CLIENT_TICK.register(NxClient::tick);
+        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+            if (renderer instanceof AvatarRenderer<?> avatar) {
+                helper.register(new CosmeticsLayer(avatar));
+            }
+        });
         MaceThroughWeb.register();
         LOGGER.info("Nx Client geladen");
     }
@@ -56,6 +68,8 @@ public class NxClient implements ClientModInitializer {
         if (Module.TITLE.enabled && mc.screen != null && mc.screen.getClass() == TitleScreen.class) {
             mc.setScreen(new NxTitleScreen());
         }
+        Cosmetics.tick(mc);
+        SkinUpload.tick(mc);
         QuickJoin.tick(mc);
         SoloCheats.tick(mc);
     }

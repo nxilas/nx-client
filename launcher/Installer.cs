@@ -18,7 +18,7 @@ namespace NxLauncher
         private const string LoaderUrl = "https://meta.fabricmc.net/v2/versions/loader/" + Game;
         private const string JoinFile = "nx-join.txt";
 
-        private static readonly HttpClient Http = CreateClient();
+        public static readonly HttpClient Http = CreateClient();
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
 
         private readonly string minecraft;
@@ -47,13 +47,13 @@ namespace NxLauncher
             if (profileFiles.Count == 0)
             {
                 throw new InvalidOperationException(
-                    "Der Minecraft Launcher wurde nicht gefunden. Installiere ihn, starte ihn einmal und versuche es dann erneut.");
+                    L.T("Der Minecraft Launcher wurde nicht gefunden. Installiere ihn, starte ihn einmal und versuche es dann erneut.", "The Minecraft Launcher was not found. Install it, start it once and try again."));
             }
 
-            status("Fabric wird eingerichtet ...");
+            status(L.T("Fabric wird eingerichtet ...", "Setting up Fabric ..."));
             string versionId = await InstallFabric();
             await InstallGame(status);
-            status("Profil wird erstellt ...");
+            status(L.T("Profil wird erstellt ...", "Creating profile ..."));
             foreach (string file in profileFiles)
             {
                 WriteProfile(file, memoryGb, versionId);
@@ -73,9 +73,9 @@ namespace NxLauncher
         /// <summary>Lädt die Mods und übernimmt beim ersten Mal die Einstellungen.</summary>
         public async Task InstallGame(Action<string> status)
         {
-            status("Mods werden geladen ...");
+            status(L.T("Mods werden geladen ...", "Downloading mods ..."));
             await InstallMods();
-            status("Einstellungen werden übernommen ...");
+            status(L.T("Einstellungen werden übernommen ...", "Copying settings ..."));
             CopySettings();
         }
 
@@ -95,7 +95,7 @@ namespace NxLauncher
             }
             if (loader == null)
             {
-                throw new InvalidDataException("Für Minecraft " + Game + " wurde kein Fabric Loader gefunden.");
+                throw new InvalidDataException(L.T("Kein Fabric Loader gefunden für Minecraft ", "No Fabric Loader found for Minecraft ") + Game);
             }
             return loader;
         }
@@ -146,38 +146,17 @@ namespace NxLauncher
             }
         }
 
-        private string ExtraPath(string slug)
-        {
-            return Path.Combine(game, "mods", "nx-extra-" + slug + ".jar");
-        }
-
-        public bool HasExtra(string slug)
-        {
-            return File.Exists(ExtraPath(slug));
-        }
-
-        /// <summary>Installiert oder entfernt eine Zusatz-Mod von Modrinth.</summary>
-        public async Task SetExtra(string slug, bool on)
-        {
-            if (!on)
-            {
-                File.Delete(ExtraPath(slug));
-                return;
-            }
-            byte[] data = await Download(await FindMod(slug));
-            Directory.CreateDirectory(Path.Combine(game, "mods"));
-            File.WriteAllBytes(ExtraPath(slug), data);
-        }
-
-        private sealed class ModFile
+        public sealed class ModFile
         {
             public string Name;
             public string Url;
             public string Sha512;
+            /// <summary>Projekte, die diese Mod braucht.</summary>
+            public List<string> Needs;
         }
 
         /// <summary>Sucht die neueste fertige Version für dieses Minecraft.</summary>
-        private static async Task<ModFile> FindMod(string slug)
+        public static async Task<ModFile> FindMod(string slug)
         {
             string query = "https://api.modrinth.com/v2/project/" + slug + "/version?game_versions="
                 + Uri.EscapeDataString("[\"" + Game + "\"]") + "&loaders=" + Uri.EscapeDataString("[\"fabric\"]");
@@ -185,19 +164,29 @@ namespace NxLauncher
             var version = versions.FirstOrDefault(v => (string)v["version_type"] == "release") ?? versions.FirstOrDefault();
             if (version == null)
             {
-                throw new InvalidDataException(slug + " gibt es nicht für Minecraft " + Game + ".");
+                throw new InvalidDataException(slug + L.T(" gibt es nicht für Minecraft ", " is not available for Minecraft ") + Game);
             }
             var files = ((IEnumerable)version["files"]).Cast<Dictionary<string, object>>().ToList();
             var file = files.FirstOrDefault(f => (bool)f["primary"]) ?? files[0];
+            var needs = new List<string>();
+            foreach (Dictionary<string, object> dependency in (IEnumerable)version["dependencies"])
+            {
+                var project = dependency["project_id"] as string;
+                if (project != null && (string)dependency["dependency_type"] == "required")
+                {
+                    needs.Add(project);
+                }
+            }
             return new ModFile
             {
+                Needs = needs,
                 Name = Path.GetFileName((string)file["filename"]),
                 Url = (string)file["url"],
                 Sha512 = (string)((Dictionary<string, object>)file["hashes"])["sha512"]
             };
         }
 
-        private static async Task<byte[]> Download(ModFile file)
+        public static async Task<byte[]> Download(ModFile file)
         {
             byte[] data = await Http.GetByteArrayAsync(file.Url);
             using (SHA512 sha = SHA512.Create())
@@ -205,7 +194,7 @@ namespace NxLauncher
                 string actual = string.Concat(sha.ComputeHash(data).Select(b => b.ToString("x2")));
                 if (!string.Equals(actual, file.Sha512, StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new InvalidDataException("Der Download von " + file.Name + " ist beschädigt. Versuche es noch einmal.");
+                    throw new InvalidDataException(file.Name + L.T(": Der Download ist beschädigt. Versuche es noch einmal.", ": The download is damaged. Try again."));
                 }
             }
             return data;
@@ -231,7 +220,7 @@ namespace NxLauncher
             var root = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(file));
             if (root == null)
             {
-                throw new InvalidDataException("Die Profile des Minecraft Launchers sind nicht lesbar.");
+                throw new InvalidDataException(L.T("Die Profile des Minecraft Launchers sind nicht lesbar.", "The Minecraft Launcher profiles cannot be read."));
             }
             if (!(root.TryGetValue("profiles", out object value) && value is Dictionary<string, object> profiles))
             {

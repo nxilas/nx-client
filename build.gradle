@@ -16,6 +16,8 @@ dependencies {
 processResources {
     def v = project.version
     inputs.property 'version', v
+    // Einzelbilder aus Version 2.0, jetzt in Sammelbildern zusammengefasst.
+    exclude 'assets/nxclient/textures/cape/**', 'assets/nxclient/textures/skin/**', 'assets/nxclient/textures/preview/**', 'assets/nxclient/textures/previews.png', 'assets/nxclient/textures/wings/**', 'assets/nxclient/textures/white.png'
     filesMatching('fabric.mod.json') { expand 'version': v }
 }
 

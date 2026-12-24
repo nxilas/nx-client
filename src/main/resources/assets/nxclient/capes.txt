@@ -1,0 +1,49 @@
+nx|NX|NX
+moon|Mond|Moon
+rose|Rose|Rose
+crown|Krone|Crown
+sakura|Sakura|Sakura
+galaxy|Galaxie|Galaxy
+fire|Feuer|Fire
+ocean|Meer|Ocean
+sunset|Sonnenuntergang|Sunset
+city|Stadt bei Nacht|Night city
+aurora|Polarlicht|Aurora
+rainbow|Regenbogen|Rainbow
+storm|Gewitter|Thunderstorm
+sun|Sonne|Sun
+planet|Planet|Planet
+comet|Komet|Comet
+forest|Wald|Forest
+mountain|Berge|Mountains
+bamboo|Bambus|Bamboo
+desert|Wüste|Desert
+snow|Schneeflocke|Snowflake
+mushroom|Pilz|Mushroom
+heart|Herz|Heart
+hearts|Viele Herzen|Many hearts
+skull|Totenkopf|Skull
+swords|Schwerter|Swords
+gem|Edelstein|Gem
+bolt|Blitz|Bolt
+eye|Auge|Eye
+yinyang|Yin und Yang|Yin and yang
+ghost|Geist|Ghost
+cat|Katze|Cat
+music|Musik|Music
+anchor|Anker|Anchor
+smile|Smiley|Smiley
+checker|Schachbrett|Checkered
+stripes|Streifen|Stripes
+camo|Tarnmuster|Camouflage
+hex|Waben|Honeycomb
+glitch|Glitch|Glitch
+matrix|Code|Code
+violetfire|Lila Feuer|Purple fire
+lava|Lava|Lava
+ice|Eis|Ice
+butterfly|Schmetterling|Butterfly
+feather|Feder|Feather
+paw|Pfote|Paw
+target|Zielscheibe|Target
+tree|Weihnachtsbaum|Christmas tree

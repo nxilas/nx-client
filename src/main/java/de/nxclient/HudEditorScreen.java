@@ -29,7 +29,8 @@ public class HudEditorScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        Ui.centered(g, "Ziehen: verschieben   Rechtsklick: zurücksetzen   ESC: fertig", this.width / 2, 8, Ui.MUTED);
+        Ui.centered(g, Lang.t("Ziehen: verschieben   Rechtsklick: zurücksetzen   ESC: fertig",
+                "Drag: move   Right click: reset   ESC: done"), this.width / 2, 8, Ui.MUTED);
         this.boxes.clear();
         for (Module m : Module.values()) {
             if (m.category != Module.Category.HUD || !m.enabled) {

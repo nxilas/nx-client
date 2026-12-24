@@ -1,5 +1,7 @@
 package de.nxclient;
 
+import de.nxclient.cosmetic.CosmeticsScreen;
+import de.nxclient.cosmetic.SkinUpload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -12,8 +14,12 @@ import net.minecraft.network.chat.Component;
 /** Eigener Startbildschirm. */
 public class NxTitleScreen extends Screen {
     private static final int BW = 180;
-    private static final int BH = 22;
-    private static final String[] LABELS = {"Einzelspieler", "Mehrspieler", "Nx Menü", "Optionen", "Beenden"};
+    private static final int BH = 20;
+    private static final String[] LABELS = {
+            Lang.t("Einzelspieler", "Singleplayer"), Lang.t("Mehrspieler", "Multiplayer"),
+            Lang.t("Kosmetik", "Cosmetics"), Lang.t("Nx Menü", "Nx menu"),
+            Lang.t("Optionen", "Options"), Lang.t("Beenden", "Quit")
+    };
 
     public NxTitleScreen() {
         super(Component.literal("Nx Client"));
@@ -24,7 +30,7 @@ public class NxTitleScreen extends Screen {
     }
 
     private int buttonY(int i) {
-        return this.height / 2 - 34 + i * (BH + 4);
+        return this.height / 2 - 44 + i * (BH + 3);
     }
 
     @Override
@@ -50,7 +56,10 @@ public class NxTitleScreen extends Screen {
                     Ui.inside(mouseX, mouseY, buttonX(), buttonY(i), BW, BH));
         }
         String user = Minecraft.getInstance().getUser().getName();
-        g.drawString(this.font, "Angemeldet als " + user, 6, this.height - 14, Ui.MUTED, false);
+        g.drawString(this.font, Lang.t("Angemeldet als ", "Signed in as ") + user, 6, this.height - 14, Ui.MUTED, false);
+        if (!SkinUpload.message.isEmpty()) {
+            Ui.centered(g, SkinUpload.message, this.width / 2, 8, Ui.TEXT);
+        }
         String version = "Minecraft 1.21.11";
         g.drawString(this.font, version, this.width - this.font.width(version) - 6, this.height - 14, Ui.MUTED, false);
     }
@@ -79,8 +88,9 @@ public class NxTitleScreen extends Screen {
                     mc.setScreen(new JoinMultiplayerScreen(this));
                 }
             }
-            case 2 -> mc.setScreen(new MenuScreen(this));
-            case 3 -> mc.setScreen(new OptionsScreen(this, mc.options));
+            case 2 -> mc.setScreen(new CosmeticsScreen(this));
+            case 3 -> mc.setScreen(new MenuScreen(this));
+            case 4 -> mc.setScreen(new OptionsScreen(this, mc.options));
             default -> mc.stop();
         }
     }

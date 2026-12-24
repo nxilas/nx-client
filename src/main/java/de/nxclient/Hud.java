@@ -120,7 +120,7 @@ public final class Hud {
     private static String direction(Minecraft mc) {
         return switch (mc.player.getDirection()) {
             case NORTH -> "N";
-            case EAST -> "O";
+            case EAST -> Lang.t("O", "E");
             case SOUTH -> "S";
             case WEST -> "W";
             default -> "";
@@ -154,7 +154,7 @@ public final class Hud {
             }
         }
         if (out.isEmpty() && preview) {
-            out.add(text("Rüstung"));
+            out.add(text(Lang.t("Rüstung", "Armor")));
         }
     }
 
@@ -169,7 +169,7 @@ public final class Hud {
             }
         }
         if (out.isEmpty() && preview) {
-            out.add(text("Schnelligkeit 2  1:30"));
+            out.add(text(Lang.t("Schnelligkeit 2  1:30", "Speed 2  1:30")));
         }
     }
 
