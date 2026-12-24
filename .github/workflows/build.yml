@@ -1,0 +1,72 @@
+name: Nx Client bauen
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mod:
+    name: 1 Mod
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Bauen
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle build --stacktrace 2>&1 | tee fehler-log.txt
+          cp build/libs/nx-client-*.jar nx-client.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nur-mod-jar
+          path: nx-client.jar
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fehler-log
+          path: fehler-log.txt
+  launcher:
+    name: 2 Launcher
+    needs: mod
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nur-mod-jar
+          path: launcher
+      - name: Bauen
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet build launcher/NxLauncher.csproj -c Release -o out 2>&1 | tee fehler-log-launcher.txt
+      - name: Testinstallation
+        shell: pwsh
+        run: |
+          $t = Join-Path $env:RUNNER_TEMP 'nx-test'
+          New-Item -ItemType Directory -Force "$t/minecraft" | Out-Null
+          '{"profiles":{"alt":{"name":"Alt"}},"version":3}' | Set-Content "$t/minecraft/launcher_profiles.json"
+          $p = Start-Process -FilePath "$PWD/out/Nx-Launcher.exe" -ArgumentList '--test', "`"$t`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) {
+            Get-Content "$t/fehler.txt" | Tee-Object -Append fehler-log-launcher.txt
+            exit 1
+          }
+          $j = Get-Content -Raw "$t/minecraft/launcher_profiles.json" | ConvertFrom-Json
+          if ($j.profiles.'nx-client'.name -ne 'Nx Client' -or $j.profiles.alt.name -ne 'Alt') { throw 'Profil fehlt' }
+          if ((Get-ChildItem "$t/nx/mods/*.jar").Count -ne 2) { throw 'Mods fehlen' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nx-Launcher
+          path: out/Nx-Launcher.exe
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fehler-log-launcher
+          path: fehler-log-launcher.txt
