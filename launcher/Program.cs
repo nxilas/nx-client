@@ -17,7 +17,15 @@ namespace NxLauncher
                 try
                 {
                     new Installer(Path.Combine(args[1], "minecraft"), Path.Combine(args[1], "nx"))
-                        .Run(4, s => { }).GetAwaiter().GetResult();
+                        .Run(4, null, s => { }).GetAwaiter().GetResult();
+                    new Prism(Path.Combine(args[1], "prism"))
+                        .Prepare(Path.Combine(args[1], "minecraft"), Path.Combine(args[1], "nx"), 4, s => { })
+                        .GetAwaiter().GetResult();
+                    // Prüft auch, ob sich das Fenster mit allen Seiten aufbauen lässt.
+                    using (var form = new MainForm(true))
+                    {
+                        form.BuildCheck();
+                    }
                     return 0;
                 }
                 catch (Exception e)
@@ -28,7 +36,7 @@ namespace NxLauncher
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new MainForm());
+            Application.Run(new MainForm(false));
             return 0;
         }
     }

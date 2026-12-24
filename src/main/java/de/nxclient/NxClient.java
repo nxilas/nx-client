@@ -56,6 +56,7 @@ public class NxClient implements ClientModInitializer {
         if (Module.TITLE.enabled && mc.screen != null && mc.screen.getClass() == TitleScreen.class) {
             mc.setScreen(new NxTitleScreen());
         }
+        QuickJoin.tick(mc);
         SoloCheats.tick(mc);
     }
 

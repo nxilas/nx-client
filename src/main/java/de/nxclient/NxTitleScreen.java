@@ -30,7 +30,7 @@ public class NxTitleScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
         g.fillGradient(0, 0, this.width, this.height, Ui.BG_TOP, Ui.BG_BOTTOM);
-        g.fill(0, 0, this.width, 2, Ui.RED);
+        g.fill(0, 0, this.width, 2, Ui.ACCENT);
     }
 
     @Override
@@ -41,7 +41,7 @@ public class NxTitleScreen extends Screen {
         String a = "NX";
         String b = " CLIENT";
         int start = -(this.font.width(a) + this.font.width(b)) / 2;
-        g.drawString(this.font, a, start, 0, Ui.RED, true);
+        g.drawString(this.font, a, start, 0, Ui.ACCENT, true);
         g.drawString(this.font, b, start + this.font.width(a), 0, Ui.TEXT, true);
         g.pose().popMatrix();
 

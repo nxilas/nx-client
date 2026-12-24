@@ -62,7 +62,7 @@ public final class Hud {
         }
         Box box = place(g, m, width + 8, height);
         g.fill(box.x(), box.y(), box.x() + box.w(), box.y() + box.h(), Ui.HUD_BG);
-        g.fill(box.x(), box.y(), box.x() + 2, box.y() + box.h(), Ui.RED);
+        g.fill(box.x(), box.y(), box.x() + 2, box.y() + box.h(), Ui.ACCENT);
         int y = box.y() + 3;
         for (Line line : lines) {
             int x = box.x() + 5;
@@ -194,7 +194,7 @@ public final class Hud {
     }
 
     private static void key(GuiGraphics g, String name, KeyMapping key, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, key.isDown() ? Ui.RED : Ui.HUD_BG);
+        g.fill(x, y, x + w, y + h, key.isDown() ? Ui.ACCENT : Ui.HUD_BG);
         Ui.centered(g, name, x + w / 2, y + (h - 8) / 2, Ui.TEXT);
     }
 }

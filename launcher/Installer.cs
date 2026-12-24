@@ -14,10 +14,9 @@ namespace NxLauncher
     /// <summary>Richtet Fabric, die Mods und das Profil "Nx Client" ein.</summary>
     internal sealed class Installer
     {
-        private const string Game = "1.21.11";
-        private const string Loader = "0.18.1";
-        private const string FabricApi = "0.139.5+1.21.11";
-        private const string VersionId = "fabric-loader-" + Loader + "-" + Game;
+        public const string Game = "1.21.11";
+        private const string LoaderUrl = "https://meta.fabricmc.net/v2/versions/loader/" + Game;
+        private const string JoinFile = "nx-join.txt";
 
         private static readonly HttpClient Http = CreateClient();
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
@@ -40,7 +39,8 @@ namespace NxLauncher
             return client;
         }
 
-        public async Task Run(int memoryGb, Action<string> status)
+        /// <param name="join">Serveradresse zum direkten Beitreten oder null</param>
+        public async Task Run(int memoryGb, string join, Action<string> status)
         {
             var profileFiles = new[] { "launcher_profiles.json", "launcher_profiles_microsoft_store.json" }
                 .Select(n => Path.Combine(minecraft, n)).Where(File.Exists).ToList();
@@ -51,37 +51,75 @@ namespace NxLauncher
             }
 
             status("Fabric wird eingerichtet ...");
-            await InstallFabric();
+            string versionId = await InstallFabric();
+            await InstallGame(status);
+            status("Profil wird erstellt ...");
+            foreach (string file in profileFiles)
+            {
+                WriteProfile(file, memoryGb, versionId);
+            }
+
+            string joinPath = Path.Combine(game, JoinFile);
+            if (join == null)
+            {
+                File.Delete(joinPath);
+            }
+            else
+            {
+                File.WriteAllText(joinPath, join, new UTF8Encoding(false));
+            }
+        }
+
+        /// <summary>Lädt die Mods und übernimmt beim ersten Mal die Einstellungen.</summary>
+        public async Task InstallGame(Action<string> status)
+        {
             status("Mods werden geladen ...");
             await InstallMods();
             status("Einstellungen werden übernommen ...");
             CopySettings();
-            status("Profil wird erstellt ...");
-            foreach (string file in profileFiles)
-            {
-                WriteProfile(file, memoryGb);
-            }
         }
 
-        private async Task InstallFabric()
+        /// <summary>Neueste stabile Version vom Fabric Loader.</summary>
+        public static async Task<string> FindLoader()
         {
-            string dir = Path.Combine(minecraft, "versions", VersionId);
-            string file = Path.Combine(dir, VersionId + ".json");
+            var all = Json.Deserialize<List<Dictionary<string, object>>>(await Http.GetStringAsync(LoaderUrl));
+            string loader = null;
+            foreach (var entry in all)
+            {
+                var info = (Dictionary<string, object>)entry["loader"];
+                if ((bool)info["stable"])
+                {
+                    loader = (string)info["version"];
+                    break;
+                }
+            }
+            if (loader == null)
+            {
+                throw new InvalidDataException("Für Minecraft " + Game + " wurde kein Fabric Loader gefunden.");
+            }
+            return loader;
+        }
+
+        private async Task<string> InstallFabric()
+        {
+            string loader = await FindLoader();
+            string id = "fabric-loader-" + loader + "-" + Game;
+            string dir = Path.Combine(minecraft, "versions", id);
+            string file = Path.Combine(dir, id + ".json");
             if (File.Exists(file))
             {
-                return;
+                return id;
             }
-            string profile = await Http.GetStringAsync(
-                "https://meta.fabricmc.net/v2/versions/loader/" + Game + "/" + Loader + "/profile/json");
-            var parsed = Json.Deserialize<Dictionary<string, object>>(profile);
-            if (!parsed.ContainsKey("mainClass"))
+            string profile = await Http.GetStringAsync(LoaderUrl + "/" + loader + "/profile/json");
+            if (!Json.Deserialize<Dictionary<string, object>>(profile).ContainsKey("mainClass"))
             {
                 throw new InvalidDataException("Fabric hat eine unerwartete Antwort geschickt.");
             }
             Directory.CreateDirectory(dir);
             // Der Minecraft Launcher erwartet eine leere .jar neben der .json.
-            File.WriteAllBytes(Path.Combine(dir, VersionId + ".jar"), new byte[0]);
+            File.WriteAllBytes(Path.Combine(dir, id + ".jar"), new byte[0]);
             File.WriteAllText(file, profile, new UTF8Encoding(false));
+            return id;
         }
 
         private async Task InstallMods()
@@ -89,15 +127,16 @@ namespace NxLauncher
             string mods = Path.Combine(game, "mods");
             Directory.CreateDirectory(mods);
 
-            string apiFile = Path.Combine(mods, "fabric-api-" + FabricApi + ".jar");
-            if (!File.Exists(apiFile))
+            ModFile api = await FindMod("fabric-api");
+            string apiPath = Path.Combine(mods, api.Name);
+            if (!File.Exists(apiPath))
             {
-                byte[] data = await DownloadFabricApi();
+                byte[] data = await Download(api);
                 foreach (string old in Directory.GetFiles(mods, "fabric-api-*.jar"))
                 {
                     File.Delete(old);
                 }
-                File.WriteAllBytes(apiFile, data);
+                File.WriteAllBytes(apiPath, data);
             }
 
             using (Stream source = typeof(Installer).Assembly.GetManifestResourceStream("nx-client.jar"))
@@ -107,26 +146,66 @@ namespace NxLauncher
             }
         }
 
-        private static async Task<byte[]> DownloadFabricApi()
+        private string ExtraPath(string slug)
         {
-            string query = "https://api.modrinth.com/v2/project/fabric-api/version?game_versions="
+            return Path.Combine(game, "mods", "nx-extra-" + slug + ".jar");
+        }
+
+        public bool HasExtra(string slug)
+        {
+            return File.Exists(ExtraPath(slug));
+        }
+
+        /// <summary>Installiert oder entfernt eine Zusatz-Mod von Modrinth.</summary>
+        public async Task SetExtra(string slug, bool on)
+        {
+            if (!on)
+            {
+                File.Delete(ExtraPath(slug));
+                return;
+            }
+            byte[] data = await Download(await FindMod(slug));
+            Directory.CreateDirectory(Path.Combine(game, "mods"));
+            File.WriteAllBytes(ExtraPath(slug), data);
+        }
+
+        private sealed class ModFile
+        {
+            public string Name;
+            public string Url;
+            public string Sha512;
+        }
+
+        /// <summary>Sucht die neueste fertige Version für dieses Minecraft.</summary>
+        private static async Task<ModFile> FindMod(string slug)
+        {
+            string query = "https://api.modrinth.com/v2/project/" + slug + "/version?game_versions="
                 + Uri.EscapeDataString("[\"" + Game + "\"]") + "&loaders=" + Uri.EscapeDataString("[\"fabric\"]");
             var versions = Json.Deserialize<List<Dictionary<string, object>>>(await Http.GetStringAsync(query));
-            var version = versions.FirstOrDefault(v => (string)v["version_number"] == FabricApi);
+            var version = versions.FirstOrDefault(v => (string)v["version_type"] == "release") ?? versions.FirstOrDefault();
             if (version == null)
             {
-                throw new InvalidDataException("Fabric API " + FabricApi + " wurde nicht gefunden.");
+                throw new InvalidDataException(slug + " gibt es nicht für Minecraft " + Game + ".");
             }
             var files = ((IEnumerable)version["files"]).Cast<Dictionary<string, object>>().ToList();
             var file = files.FirstOrDefault(f => (bool)f["primary"]) ?? files[0];
-            string expected = (string)((Dictionary<string, object>)file["hashes"])["sha512"];
-            byte[] data = await Http.GetByteArrayAsync((string)file["url"]);
+            return new ModFile
+            {
+                Name = Path.GetFileName((string)file["filename"]),
+                Url = (string)file["url"],
+                Sha512 = (string)((Dictionary<string, object>)file["hashes"])["sha512"]
+            };
+        }
+
+        private static async Task<byte[]> Download(ModFile file)
+        {
+            byte[] data = await Http.GetByteArrayAsync(file.Url);
             using (SHA512 sha = SHA512.Create())
             {
                 string actual = string.Concat(sha.ComputeHash(data).Select(b => b.ToString("x2")));
-                if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(actual, file.Sha512, StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new InvalidDataException("Der Download von Fabric API ist beschädigt. Versuche es noch einmal.");
+                    throw new InvalidDataException("Der Download von " + file.Name + " ist beschädigt. Versuche es noch einmal.");
                 }
             }
             return data;
@@ -135,6 +214,7 @@ namespace NxLauncher
         /// <summary>Kopiert beim ersten Mal Steuerung, Grafik und Serverliste.</summary>
         private void CopySettings()
         {
+            Directory.CreateDirectory(game);
             foreach (string name in new[] { "options.txt", "servers.dat" })
             {
                 string from = Path.Combine(minecraft, name);
@@ -146,7 +226,7 @@ namespace NxLauncher
             }
         }
 
-        private void WriteProfile(string file, int memoryGb)
+        private void WriteProfile(string file, int memoryGb, string versionId)
         {
             var root = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(file));
             if (root == null)
@@ -163,10 +243,10 @@ namespace NxLauncher
             {
                 ["created"] = now,
                 ["gameDir"] = game,
-                ["icon"] = "data:image/png;base64," + Icon(),
+                ["icon"] = "data:image/png;base64," + Convert.ToBase64String(IconBytes()),
                 ["javaArgs"] = "-Xmx" + memoryGb + "G",
                 ["lastUsed"] = now,
-                ["lastVersionId"] = VersionId,
+                ["lastVersionId"] = versionId,
                 ["name"] = "Nx Client",
                 ["type"] = "custom"
             };
@@ -174,13 +254,13 @@ namespace NxLauncher
             File.WriteAllText(file, Json.Serialize(root), new UTF8Encoding(false));
         }
 
-        private static string Icon()
+        public static byte[] IconBytes()
         {
             using (Stream source = typeof(Installer).Assembly.GetManifestResourceStream("icon.png"))
             using (var memory = new MemoryStream())
             {
                 source.CopyTo(memory);
-                return Convert.ToBase64String(memory.ToArray());
+                return memory.ToArray();
             }
         }
     }

@@ -41,8 +41,8 @@ public class HudEditorScreen extends Screen {
             }
             this.boxes.put(m, b);
             if (m == this.dragged || Ui.inside(mouseX, mouseY, b.x(), b.y(), b.w(), b.h())) {
-                g.fill(b.x(), b.y() - 1, b.x() + b.w(), b.y(), Ui.RED);
-                g.fill(b.x(), b.y() + b.h(), b.x() + b.w(), b.y() + b.h() + 1, Ui.RED);
+                g.fill(b.x(), b.y() - 1, b.x() + b.w(), b.y(), Ui.ACCENT);
+                g.fill(b.x(), b.y() + b.h(), b.x() + b.w(), b.y() + b.h() + 1, Ui.ACCENT);
             }
         }
     }

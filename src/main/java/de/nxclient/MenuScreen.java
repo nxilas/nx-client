@@ -43,13 +43,13 @@ public class MenuScreen extends Screen {
         int x = left();
         int y = top();
         g.fill(x, y, x + W, y + H, Ui.PANEL);
-        g.fill(x, y, x + W, y + 2, Ui.RED);
-        g.drawString(this.font, "NX CLIENT", x + 10, y + 10, Ui.RED, true);
+        g.fill(x, y, x + W, y + 2, Ui.ACCENT);
+        g.drawString(this.font, "NX CLIENT", x + 10, y + 10, Ui.ACCENT, true);
 
         int ty = y + 30;
         for (Module.Category c : Module.Category.values()) {
             boolean hover = Ui.inside(mouseX, mouseY, x + 6, ty, SIDE - 12, 20);
-            g.fill(x + 6, ty, x + SIDE - 6, ty + 20, c == tab ? Ui.RED_DARK : hover ? Ui.ROW_HOVER : Ui.ROW);
+            g.fill(x + 6, ty, x + SIDE - 6, ty + 20, c == tab ? Ui.ACCENT_DARK : hover ? Ui.ROW_HOVER : Ui.ROW);
             g.drawString(this.font, c.title, x + 14, ty + 6, Ui.TEXT, false);
             ty += 23;
         }
@@ -59,7 +59,7 @@ public class MenuScreen extends Screen {
         int rx = x + SIDE;
         int rw = W - SIDE - 8;
         String hint = tab.solo ? "Nur in deiner eigenen Welt"
-                : tab == Module.Category.PARTICLES ? "Rot = sichtbar, grau = aus" : "Klicken zum Ein- und Ausschalten";
+                : tab == Module.Category.PARTICLES ? "Lila = sichtbar, grau = aus" : "Klicken zum Ein- und Ausschalten";
         g.drawString(this.font, hint, rx, y + 10, Ui.MUTED, false);
         int ry = y + 30;
         for (Module m : Module.values()) {

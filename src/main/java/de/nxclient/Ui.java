@@ -8,16 +8,16 @@ import net.minecraft.sounds.SoundEvents;
 
 /** Farben und kleine Zeichenhilfen. Farben sind 0xAARRGGBB. */
 public final class Ui {
-    public static final int RED = 0xFFE5263A;
-    public static final int RED_DARK = 0xFF7A121E;
-    public static final int BG_TOP = 0xFF16090C;
-    public static final int BG_BOTTOM = 0xFF050506;
-    public static final int PANEL = 0xF2121015;
-    public static final int ROW = 0xFF1D191F;
-    public static final int ROW_HOVER = 0xFF2B2329;
-    public static final int OFF = 0xFF4A4349;
-    public static final int TEXT = 0xFFF4F0F1;
-    public static final int MUTED = 0xFFABA0A4;
+    public static final int ACCENT = 0xFF9A4DFF;
+    public static final int ACCENT_DARK = 0xFF4C1F8F;
+    public static final int BG_TOP = 0xFF120A1F;
+    public static final int BG_BOTTOM = 0xFF050308;
+    public static final int PANEL = 0xF2110D18;
+    public static final int ROW = 0xFF1C1726;
+    public static final int ROW_HOVER = 0xFF2A2138;
+    public static final int OFF = 0xFF464050;
+    public static final int TEXT = 0xFFF3F0F7;
+    public static final int MUTED = 0xFFA8A0B5;
     public static final int HUD_BG = 0x90000000;
 
     private Ui() {
@@ -36,14 +36,14 @@ public final class Ui {
     }
 
     public static void button(GuiGraphics g, String text, int x, int y, int w, int h, boolean hover) {
-        g.fill(x, y, x + w, y + h, hover ? RED_DARK : ROW);
-        g.fill(x, y, x + 2, y + h, RED);
+        g.fill(x, y, x + w, y + h, hover ? ACCENT_DARK : ROW);
+        g.fill(x, y, x + 2, y + h, ACCENT);
         centered(g, text, x + w / 2, y + (h - 8) / 2, TEXT);
     }
 
     /** Schalter, 22 x 12 Pixel. */
     public static void toggle(GuiGraphics g, int x, int y, boolean on) {
-        g.fill(x, y, x + 22, y + 12, on ? RED : OFF);
+        g.fill(x, y, x + 22, y + 12, on ? ACCENT : OFF);
         int knob = on ? x + 12 : x + 2;
         g.fill(knob, y + 2, knob + 8, y + 10, TEXT);
     }
