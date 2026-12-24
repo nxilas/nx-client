@@ -1,9 +1,11 @@
 name: Nx Client bauen
 on:
   push:
+    paths-ignore:
+      - 'shared/**'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   mod:
     name: 1 Mod
@@ -46,7 +48,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          dotnet build launcher/NxLauncher.csproj -c Release -o out 2>&1 | tee fehler-log-launcher.txt
+          dotnet build launcher/NxLauncher.csproj -c Release -o out -p:BuildNumber=${{ github.run_number }} 2>&1 | tee fehler-log-launcher.txt
       - name: Testinstallation
         shell: pwsh
         run: |
@@ -65,6 +67,11 @@ jobs:
         with:
           name: Nx-Launcher
           path: out/Nx-Launcher.exe
+      - name: Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-${{ github.run_number }}" out/Nx-Launcher.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Nx Client Build ${{ github.run_number }}" --notes "Nx-Launcher.exe herunterladen und starten." --latest
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
