@@ -12,8 +12,8 @@ public enum Module {
             "Keystrokes", "WASD, mouse and space", Category.HUD, true, 0.01, 0.45),
     ARMOR("Rüstung", "Rüstung mit Haltbarkeit",
             "Armor", "Armor with durability", Category.HUD, true, 0.99, 0.95),
-    POTIONS("Tränke", "Aktive Effekte mit Restzeit",
-            "Potions", "Active effects with time", Category.HUD, true, 0.99, 0.35),
+    POTIONS("Effekt-Zeiten", "Restzeit unter den Effekt-Bildern",
+            "Effect times", "Time left below the effect icons", Category.HUD, true, 0.99, 0.35),
     TOTEMS("Totem-Zähler", "Wie viele Totems du noch hast",
             "Totem counter", "How many totems you have left", Category.HUD, true, 0.5, 0.75),
 

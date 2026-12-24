@@ -4,6 +4,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -13,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /** Alle Anzeigen auf dem Bildschirm. */
@@ -54,6 +56,13 @@ public final class Hud {
             Box box = place(g, m, KEY * 3 + 4, KEY * 2 + 32);
             keys(g, box.x(), box.y());
             return box;
+        }
+        if (m == Module.POTIONS) {
+            // Sitzt fest unter den Bildern von Minecraft, darum nicht verschiebbar.
+            if (!preview) {
+                effectTimes(g);
+            }
+            return null;
         }
         if (m == Module.TOTEMS) {
             return totems(g, preview);
@@ -102,12 +111,18 @@ public final class Hud {
                 }
             }
         }
-        String text = String.valueOf(count);
-        Box box = place(g, Module.TOTEMS, 28 + Ui.font().width(text), 20);
-        g.fill(box.x(), box.y(), box.x() + box.w(), box.y() + box.h(), Ui.HUD_BG);
-        g.fill(box.x(), box.y(), box.x() + 2, box.y() + box.h(), count <= 1 ? 0xFFFF5C5C : Ui.ACCENT);
-        g.renderItem(new ItemStack(Items.TOTEM_OF_UNDYING), box.x() + 4, box.y() + 2);
-        g.drawString(Ui.font(), text, box.x() + 23, box.y() + 6, count <= 1 ? 0xFFFF5C5C : Ui.TEXT, true);
+        Module m = Module.TOTEMS;
+        Box box = place(g, m, 24, 35);
+        if (m.x == m.defaultX && m.y == m.defaultY) {
+            // Startplatz: mittig über der Hotbar, mit Platz für Herzen und Gegenstandsnamen.
+            box = new Box(box.x(), Math.max(0, g.guiHeight() - 108), box.w(), box.h());
+        }
+        int x = box.x();
+        int y = box.y();
+        g.fill(x, y, x + 24, y + 24, 0xFF24222A);
+        g.fill(x + 1, y + 1, x + 23, y + 23, 0xFF4A4650);
+        g.renderItem(new ItemStack(Items.TOTEM_OF_UNDYING), x + 4, y + 4);
+        Ui.centered(g, String.valueOf(count), x + 12, y + 26, count <= 1 ? 0xFFFF5C5C : Ui.TEXT);
         return box;
     }
 
@@ -139,7 +154,6 @@ public final class Hud {
                 }
             }
             case ARMOR -> armor(mc, out, preview);
-            case POTIONS -> potions(mc, out, preview);
             default -> {
             }
         }
@@ -191,18 +205,25 @@ public final class Hud {
         }
     }
 
-    private static void potions(Minecraft mc, List<Line> out, boolean preview) {
-        if (mc.player != null) {
-            for (MobEffectInstance effect : mc.player.getActiveEffects()) {
-                String name = effect.getEffect().value().getDisplayName().getString();
-                if (effect.getAmplifier() > 0) {
-                    name += " " + (effect.getAmplifier() + 1);
-                }
-                out.add(new Line(null, name + "  " + time(effect), 0xFF000000 | effect.getEffect().value().getColor()));
-            }
+    /** Restzeit direkt unter den Effekt-Bildern oben rechts. Reihenfolge und Abstände wie in Minecraft. */
+    private static void effectTimes(GuiGraphics g) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof AbstractContainerScreen<?>) {
+            return;
         }
-        if (out.isEmpty() && preview) {
-            out.add(text(Lang.t("Schnelligkeit 2  1:30", "Speed 2  1:30")));
+        List<MobEffectInstance> effects = new ArrayList<>(mc.player.getActiveEffects());
+        effects.removeIf(effect -> !effect.showIcon());
+        effects.sort(Comparator.reverseOrder());
+        boolean secondRow = effects.stream().anyMatch(effect -> !effect.getEffect().value().isBeneficial());
+        int good = 0;
+        int bad = 0;
+        for (MobEffectInstance effect : effects) {
+            boolean beneficial = effect.getEffect().value().isBeneficial();
+            int column = beneficial ? ++good : ++bad;
+            // Mit einer zweiten Reihe ist darunter kein Platz, dann steht die Zeit unten im Bild.
+            int y = beneficial ? secondRow ? 17 : 27 : 53;
+            boolean soon = !effect.isInfiniteDuration() && effect.getDuration() < 200;
+            Ui.centered(g, time(effect), g.guiWidth() - 25 * column + 12, y, soon ? 0xFFFF5C5C : Ui.TEXT);
         }
     }
 

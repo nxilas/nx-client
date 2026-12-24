@@ -34,6 +34,12 @@ public final class Config {
                 m.x = Math.clamp(o.get("x").getAsDouble(), 0.0, 1.0);
                 m.y = Math.clamp(o.get("y").getAsDouble(), 0.0, 1.0);
             }
+            if (!root.has("version")) {
+                // Der Totem-Zähler war in 2.10 leicht zu übersehen, darum einmal wieder an seinen Platz und an.
+                Module.TOTEMS.enabled = true;
+                Module.TOTEMS.x = Module.TOTEMS.defaultX;
+                Module.TOTEMS.y = Module.TOTEMS.defaultY;
+            }
         } catch (Exception e) {
             NxClient.LOGGER.warn("Einstellungen konnten nicht geladen werden", e);
         }
@@ -41,6 +47,7 @@ public final class Config {
 
     public static void save() {
         JsonObject root = new JsonObject();
+        root.addProperty("version", 2);
         for (Module m : Module.values()) {
             JsonObject o = new JsonObject();
             o.addProperty("enabled", m.enabled);
