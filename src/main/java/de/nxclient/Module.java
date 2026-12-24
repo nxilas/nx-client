@@ -13,17 +13,33 @@ public enum Module {
     FULLBRIGHT("Fullbright", "Alles hell, auch in Höhlen", Category.OPTIK, false),
     TITLE("Startbildschirm", "Nx-Startbildschirm statt Original", Category.OPTIK, true),
 
-    FLY("Fliegen", "2x Leertaste, wie im Kreativmodus", Category.SOLO, false),
-    SPEED("Speed", "Doppelt so schnell laufen", Category.SOLO, false),
-    MACE("Mace durch Netze", "Durch Spinnweben schlagen", Category.SOLO, false);
+    P_TOTEM("Totem-Partikel", "Beim Totem-Pop", Category.PARTICLES, true),
+    P_TOTEM_ITEM("Totem-Animation", "Großes Totem auf dem Bildschirm", Category.PARTICLES, true),
+    P_ROCKET("Raketen", "Spur und Feuerwerk", Category.PARTICLES, true),
+    P_EXPLOSION("Explosionen", "TNT, Kristalle, Windkugeln", Category.PARTICLES, true),
+    P_HIT("Treffer", "Crits, Schaden, Schwerthieb", Category.PARTICLES, true),
+    P_POTION("Trank-Partikel", "Blasen von Effekten", Category.PARTICLES, true),
+
+    FLY("Fliegen", "2x Leertaste, wie im Kreativmodus", Category.MOVE, false),
+    SPEED("Speed", "Doppelt so schnell laufen", Category.MOVE, false),
+    JUMP("Hoch springen", "Fast 3 Blöcke hoch", Category.MOVE, false),
+    NOFALL("Kein Fallschaden", "Aus jeder Höhe landen", Category.MOVE, false),
+
+    GOD("Unsterblich", "Kein Schaden, wie Kreativ", Category.FIGHT, false),
+    REACH("Mehr Reichweite", "3 Blöcke weiter schlagen", Category.FIGHT, false),
+    MACE("Mace durch Netze", "Durch Spinnweben schlagen", Category.FIGHT, false),
+    BREAK("Schnell abbauen", "5x so schnell", Category.FIGHT, false);
 
     public enum Category {
-        HUD("HUD"), OPTIK("Optik"), SOLO("Solo");
+        HUD("HUD", false), OPTIK("Optik", false), PARTICLES("Partikel", false), MOVE("Bewegung", true), FIGHT("Kampf", true);
 
         public final String title;
+        /** Wahr bei Cheats, die nur in der eigenen Welt laufen. */
+        public final boolean solo;
 
-        Category(String title) {
+        Category(String title, boolean solo) {
             this.title = title;
+            this.solo = solo;
         }
     }
 

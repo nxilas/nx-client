@@ -19,7 +19,7 @@ Kein Lauf unter Actions? Dann fehlt `.github`. Klicke auf **Add file > Create ne
 
 1. Schließe den Minecraft Launcher.
 2. Öffne `Nx-Launcher.exe` und klicke auf **SPIELEN**.
-3. Der Minecraft Launcher öffnet sich mit dem Profil „Nx Client“. Klicke dort auf **Spielen**.
+3. Der Minecraft Launcher öffnet sich. Klicke links auf **Minecraft: Java Edition**, wähle unten links **Nx Client** und klicke auf **Spielen**.
 
 Windows warnt vielleicht vor einer unbekannten App, weil die Datei nicht signiert ist.
 
@@ -36,4 +36,5 @@ Der Nx Client hat einen eigenen Ordner: `%appdata%\.nxclient`. Deine normalen We
 
 - **HUD:** FPS, Koordinaten, Ping, Tastenanzeige, Rüstung, Tränke. Mit „HUD ordnen“ verschiebst du alles mit der Maus.
 - **Optik:** Zoom, Fullbright, eigener Startbildschirm. Frag auf Servern nach, ob Fullbright erlaubt ist.
-- **Solo:** Fliegen, Speed, Mace durch Netze. Geht nur in deiner eigenen Einzelspielerwelt.
+- **Partikel:** Totem, Totem-Animation, Raketen, Explosionen, Treffer und Tränke einzeln ausschalten.
+- **Bewegung und Kampf (nur in deiner eigenen Einzelspielerwelt):** Fliegen, Speed, Hoch springen, Kein Fallschaden, Unsterblich, Mehr Reichweite, Mace durch Netze, Schnell abbauen.

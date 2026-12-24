@@ -58,7 +58,8 @@ public class MenuScreen extends Screen {
 
         int rx = x + SIDE;
         int rw = W - SIDE - 8;
-        String hint = tab == Module.Category.SOLO ? "Nur in deiner eigenen Welt" : "Klicken zum Ein- und Ausschalten";
+        String hint = tab.solo ? "Nur in deiner eigenen Welt"
+                : tab == Module.Category.PARTICLES ? "Rot = sichtbar, grau = aus" : "Klicken zum Ein- und Ausschalten";
         g.drawString(this.font, hint, rx, y + 10, Ui.MUTED, false);
         int ry = y + 30;
         for (Module m : Module.values()) {

@@ -40,8 +40,13 @@ namespace NxLauncher
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
             Controls.Add(new Panel { BackColor = Red, Bounds = new Rectangle(0, 0, 560, 4) });
-            Controls.Add(Text1("NX", Red, 34, 26, 92));
-            Controls.Add(Text1("CLIENT", Light, 122, 26, 300));
+            var title = new FlowLayoutPanel
+            {
+                AutoSize = true, WrapContents = false, Location = new Point(30, 22), BackColor = Back
+            };
+            title.Controls.Add(TitleLabel("NX", Red));
+            title.Controls.Add(TitleLabel("CLIENT", Light));
+            Controls.Add(title);
             Controls.Add(new Label
             {
                 Text = "Minecraft Java 1.21.11", ForeColor = Muted, Bounds = new Rectangle(38, 92, 300, 24)
@@ -77,12 +82,13 @@ namespace NxLauncher
             Controls.Add(status);
         }
 
-        private static Label Text1(string text, Color color, int x, int y, int width)
+        /// <summary>Passt seine Breite selbst an, damit kein Buchstabe umbricht.</summary>
+        private static Label TitleLabel(string text, Color color)
         {
             return new Label
             {
                 Text = text, ForeColor = color, Font = new Font("Segoe UI", 34F, FontStyle.Bold),
-                Bounds = new Rectangle(x, y, width, 64)
+                AutoSize = true, Margin = Padding.Empty
             };
         }
 
@@ -111,7 +117,7 @@ namespace NxLauncher
                 int gb = int.Parse(memory.Text.Split(' ')[0]);
                 await new Installer(minecraft, game).Run(gb, s => status.Text = s);
                 status.Text = StartLauncher()
-                    ? "Fertig! Klicke jetzt im Minecraft Launcher auf Spielen. Das Profil \"Nx Client\" ist ausgewählt."
+                    ? "Fertig! Klicke im Minecraft Launcher links auf \"Minecraft: Java Edition\", wähle \"Nx Client\" und klicke auf Spielen."
                     : "Fertig! Öffne den Minecraft Launcher, wähle \"Nx Client\" und klicke auf Spielen.";
             }
             catch (IOException ex)
