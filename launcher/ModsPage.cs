@@ -67,6 +67,7 @@ namespace NxLauncher
         private readonly Button previous;
         private readonly Button next;
         private readonly Label pageText;
+        public readonly Stretch Stretch = new Stretch();
         private ContentKind kind = ContentKind.Mod;
         private bool adding;
         private int page;
@@ -177,6 +178,16 @@ namespace NxLauncher
             pageText = Theme.Text("", Theme.Muted, 10F, false, 140, 460, 548, 32);
             pageText.TextAlign = ContentAlignment.MiddleCenter;
             Controls.Add(pageText);
+
+            Stretch.Add(import, moveX: true);
+            Stretch.Add(open, moveX: true);
+            Stretch.Add(search, growX: true);
+            Stretch.Add(sort, moveX: true);
+            Stretch.Add(go, moveX: true);
+            Stretch.Add(list, growX: true, growY: true);
+            Stretch.Add(previous, moveY: true);
+            Stretch.Add(next, moveX: true, moveY: true);
+            Stretch.Add(pageText, moveY: true, growX: true);
         }
 
         private ModManager Manager()

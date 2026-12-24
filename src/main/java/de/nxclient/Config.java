@@ -34,7 +34,12 @@ public final class Config {
                 m.x = Math.clamp(o.get("x").getAsDouble(), 0.0, 1.0);
                 m.y = Math.clamp(o.get("y").getAsDouble(), 0.0, 1.0);
             }
-            if (!root.has("version")) {
+            int version = root.has("version") ? root.get("version").getAsInt() : 1;
+            if (version < 3 && Module.ARMOR.x == 0.99 && Module.ARMOR.y == 0.95) {
+                // Unten rechts steht jetzt die Musik.
+                Module.ARMOR.y = Module.ARMOR.defaultY;
+            }
+            if (version < 2) {
                 // Der Totem-Zähler war in 2.10 leicht zu übersehen, darum einmal wieder an seinen Platz und an.
                 Module.TOTEMS.enabled = true;
                 Module.TOTEMS.x = Module.TOTEMS.defaultX;
@@ -47,7 +52,7 @@ public final class Config {
 
     public static void save() {
         JsonObject root = new JsonObject();
-        root.addProperty("version", 2);
+        root.addProperty("version", 3);
         for (Module m : Module.values()) {
             JsonObject o = new JsonObject();
             o.addProperty("enabled", m.enabled);

@@ -1,5 +1,6 @@
 package de.nxclient.cosmetic;
 
+import de.nxclient.Keys;
 import de.nxclient.Lang;
 import de.nxclient.Ui;
 import de.nxclient.NxClient;
@@ -116,7 +117,8 @@ public class CosmeticsScreen extends Screen {
     // ---------- Inhalt ----------
 
     private static String[] tabs() {
-        return new String[]{"Capes", Lang.t("Flügel", "Wings"), Lang.t("Hüte", "Hats"), Lang.t("Auren", "Auras")};
+        return new String[]{"Capes", Lang.t("Flügel", "Wings"), Lang.t("Hüte", "Hats"), Lang.t("Auren", "Auras"),
+                Lang.t("Tänze", "Dances")};
     }
 
     private static List<String> all(int tab) {
@@ -124,6 +126,7 @@ public class CosmeticsScreen extends Screen {
             case 0 -> Look.CAPES;
             case 1 -> Look.WINGS;
             case 2 -> Look.HATS;
+            case 4 -> Dances.ALL;
             default -> Look.AURAS;
         };
     }
@@ -151,11 +154,16 @@ public class CosmeticsScreen extends Screen {
             case 0 -> look.cape();
             case 1 -> look.wings();
             case 2 -> look.hat();
+            case 4 -> Dances.preview();
             default -> look.aura();
         };
     }
 
     private static void choose(String id) {
+        if (tab == 4) {
+            Dances.setPreview(id);
+            return;
+        }
         Look l = Cosmetics.own();
         Cosmetics.setOwn(switch (tab) {
             case 0 -> new Look(id, l.wings(), l.hat(), l.aura());
@@ -168,6 +176,9 @@ public class CosmeticsScreen extends Screen {
     private static String name(String id) {
         if (id.isEmpty()) {
             return Lang.t("Nichts", "None");
+        }
+        if (tab == 4) {
+            return Dances.name(id);
         }
         if (tab == 0) {
             return Look.CUSTOM.equals(id) ? Lang.t("Eigenes Cape", "Custom cape") : CapeAtlas.name(id);
@@ -372,6 +383,8 @@ public class CosmeticsScreen extends Screen {
             if (big == 1) {
                 Ui.centered(g, "x", cx, cy - 4, Ui.MUTED);
             }
+        } else if (kind == 4) {
+            Dances.figure(g, id, cx, cy - 26, 1.5F);
         } else if (kind == 0) {
             int w = 34 * big;
             int h = 54 * big;
@@ -473,6 +486,10 @@ public class CosmeticsScreen extends Screen {
 
     /** Ohne Welt gibt es keine echte Figur, dann zeigt eine einfache Puppe, was man trägt. */
     private void doll(GuiGraphics g, int cx, int cy, int size) {
+        if (!Dances.preview().isEmpty()) {
+            Dances.figure(g, Dances.preview(), cx, cy - (int) (14.5F * size / 16), size / 16.0F);
+            return;
+        }
         Look look = Cosmetics.own();
         boolean back = Math.cos(Math.toRadians(this.turn)) < 0;
         float p = size / 16.0F;
@@ -532,7 +549,7 @@ public class CosmeticsScreen extends Screen {
         double mx = event.x();
         double my = event.y();
         this.message = "";
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < tabs().length; i++) {
             if (Ui.inside(mx, my, left(), top() + BAR + 6 + i * 22, SIDE, 20)) {
                 tab = i;
                 this.scroll = this.scrollTarget = 0;
@@ -564,6 +581,9 @@ public class CosmeticsScreen extends Screen {
                 if (Ui.inside(mx, my, tileX(i), tileY(i), tileW(), TILE_H)) {
                     // Noch einmal auf dieselbe Kachel klicken zieht die Sache wieder aus.
                     choose(items.get(i).equals(current()) ? "" : items.get(i));
+                    if (tab == 4) {
+                        this.message = Lang.t("Im Spiel tanzen: Taste ", "Dance in the game: key ") + Keys.name(Keys.dance);
+                    }
                     Ui.click();
                     return true;
                 }

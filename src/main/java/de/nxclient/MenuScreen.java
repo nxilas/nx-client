@@ -1,16 +1,18 @@
 package de.nxclient;
 
 import de.nxclient.cosmetic.CosmeticsScreen;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /** Das Client-Menü (rechte Umschalttaste). */
 public class MenuScreen extends Screen {
     private static final int W = 310;
-    private static final int H = 232;
+    private static final int H = 260;
     private static final int SIDE = 78;
     private static final int ROW = 26;
 
@@ -76,12 +78,41 @@ public class MenuScreen extends Screen {
             g.drawString(this.font, m.title(), rx + 7, ry + 4, Ui.TEXT, false);
             g.drawString(this.font, m.info(), rx + 7, ry + 14, Ui.MUTED, false);
             Ui.toggle(g, rx + rw - 29, ry + 7, m.enabled);
+            String label = extra(m);
+            if (label != null) {
+                int bw = this.font.width(label) + 12;
+                int bx = rx + rw - 35 - bw;
+                Keys.draw(g, label, bx, ry + 6, bw, Ui.inside(mouseX, mouseY, bx, ry + 6, bw, 14), Keys.isWaiting(key(m)));
+            }
             ry += ROW + 2;
         }
     }
 
+    /** Module mit eigener Taste. */
+    private static KeyMapping key(Module m) {
+        return m == Module.ZOOM ? Keys.zoom : m == Module.DANCE ? Keys.dance : null;
+    }
+
+    /** Text im Feld neben dem Schalter oder null. */
+    private static String extra(Module m) {
+        return key(m) != null ? Keys.label(key(m)) : m == Module.CROSSHAIR ? Lang.t("Ändern", "Edit") : null;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        return Keys.pressed(event) || super.keyPressed(event);
+    }
+
+    @Override
+    public void removed() {
+        Keys.cancel();
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (Keys.pressed(event)) {
+            return true;
+        }
         if (event.button() != 0) {
             return false;
         }
@@ -119,6 +150,19 @@ public class MenuScreen extends Screen {
                 continue;
             }
             if (Ui.inside(mx, my, x + SIDE, ry, W - SIDE - 8, ROW)) {
+                int right = x + W - 8;
+                if (m == Module.CROSSHAIR && mx < right - 32) {
+                    // Die ganze Zeile öffnet das Fadenkreuz-Menü, nur der Schalter schaltet.
+                    Ui.click();
+                    Minecraft.getInstance().setScreen(new CrosshairScreen(this));
+                    return true;
+                }
+                String label = extra(m);
+                if (key(m) != null && mx < right - 32 && mx >= right - 35 - (this.font.width(label) + 12)) {
+                    Keys.choose(key(m));
+                    Ui.click();
+                    return true;
+                }
                 m.enabled = !m.enabled;
                 Config.save();
                 Ui.click();

@@ -16,6 +16,7 @@ namespace NxLauncher
         protected readonly Func<string> GameDir;
         protected readonly Action<string> Status;
         private readonly string ownFolder;
+        public readonly Stretch Stretch = new Stretch();
         private readonly FlowLayoutPanel list;
 
         protected GalleryPage(string title, string hint, string ownFolder, Func<string> gameDir, Action<string> status)
@@ -32,6 +33,7 @@ namespace NxLauncher
             };
             Theme.DarkScroll(list);
             Controls.Add(list);
+            Stretch.Add(list, growX: true, growY: true);
         }
 
         /// <summary>"capes" oder "skins".</summary>
@@ -217,6 +219,7 @@ namespace NxLauncher
             Button share = Theme.Button(L.T("Für Freunde hochladen", "Upload for friends"), Theme.Accent, 604, 20, 200, 36);
             share.Click += (s, e) => Share();
             Controls.Add(share);
+            Stretch.Add(share, moveX: true);
         }
 
         protected override string Kind
@@ -327,6 +330,7 @@ namespace NxLauncher
             };
             slim.CheckedChanged += (s, e) => Reload();
             Controls.Add(slim);
+            Stretch.Add(slim, moveX: true);
         }
 
         protected override string Kind

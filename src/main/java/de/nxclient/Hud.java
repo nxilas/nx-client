@@ -67,6 +67,9 @@ public final class Hud {
         if (m == Module.TOTEMS) {
             return totems(g, preview);
         }
+        if (m == Module.MUSIC) {
+            return music(g, preview);
+        }
         List<Line> lines = lines(m, preview);
         if (lines.isEmpty()) {
             return null;
@@ -123,6 +126,37 @@ public final class Hud {
         g.fill(x + 1, y + 1, x + 23, y + 23, 0xFF4A4650);
         g.renderItem(new ItemStack(Items.TOTEM_OF_UNDYING), x + 4, y + 4);
         Ui.centered(g, String.valueOf(count), x + 12, y + 26, count <= 1 ? 0xFFFF5C5C : Ui.TEXT);
+        return box;
+    }
+
+    /** Lied und Künstler mit kleinen hüpfenden Balken. Ohne Musik steht da nichts. */
+    private static Box music(GuiGraphics g, boolean preview) {
+        Music.Song song = Music.song();
+        if (song == null) {
+            if (!preview) {
+                return null;
+            }
+            song = new Music.Song(Lang.t("Dein Lied", "Your song"), Lang.t("Künstler", "Artist"));
+        }
+        Font font = Ui.font();
+        String title = Music.fit(font, song.title(), 140);
+        String artist = Music.fit(font, song.artist(), 140);
+        boolean two = !artist.isEmpty();
+        Box box = place(g, Module.MUSIC, Math.max(font.width(title), font.width(artist)) + 28, two ? 25 : 15);
+        int x = box.x();
+        int y = box.y();
+        g.fill(x, y, x + box.w(), y + box.h(), Ui.HUD_BG);
+        g.fill(x, y, x + 2, y + box.h(), Ui.ACCENT);
+        double time = System.currentTimeMillis() % 1_000_000 / 1000.0;
+        int bottom = y + box.h() / 2 + 5;
+        for (int i = 0; i < 4; i++) {
+            int bar = 2 + (int) Math.round(4 + 4 * Math.sin(time * (5 + i * 1.3) + i * 2));
+            g.fill(x + 6 + i * 4, bottom - bar, x + 9 + i * 4, bottom, Ui.ACCENT);
+        }
+        g.drawString(font, title, x + 24, y + 4, Ui.TEXT, true);
+        if (two) {
+            g.drawString(font, artist, x + 24, y + 14, Ui.MUTED, true);
+        }
         return box;
     }
 

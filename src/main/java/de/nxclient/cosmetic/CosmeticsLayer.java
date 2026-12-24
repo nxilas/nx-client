@@ -45,12 +45,14 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
         }
         if (!look.wings().isEmpty()) {
             poseStack.pushPose();
+            getParentModel().root().translateAndRotate(poseStack);
             getParentModel().body.translateAndRotate(poseStack);
             wings(poseStack, collector, light, look.wings(), state);
             poseStack.popPose();
         }
         if (!look.hat().isEmpty()) {
             poseStack.pushPose();
+            getParentModel().root().translateAndRotate(poseStack);
             getParentModel().head.translateAndRotate(poseStack);
             hat(poseStack, collector, light, look.hat());
             poseStack.popPose();

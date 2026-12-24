@@ -41,6 +41,7 @@ namespace NxLauncher
         private readonly SkinsPage skins;
         private readonly List<Panel> pages = new List<Panel>();
         private readonly List<NxTab> tabs = new List<NxTab>();
+        private readonly Stretch stretch = new Stretch();
         private bool busy;
 
         public MainForm(bool testMode)
@@ -58,8 +59,7 @@ namespace NxLauncher
             Text = "Nx Launcher";
             AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(SideWidth + PageWidth, PageHeight + 44);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
-            MaximizeBox = false;
+            MinimumSize = Size;
             StartPosition = FormStartPosition.CenterScreen;
             Theme.DarkTitle(this);
             BackColor = Theme.Back;
@@ -74,10 +74,12 @@ namespace NxLauncher
                 Bounds = new Rectangle(0, 18, SideWidth, 48)
             });
             Controls.Add(side);
+            stretch.Add(side, growY: true);
 
             status = Theme.Text(L.T("Bereit", "Ready"), Theme.Muted, 9.5F, false, SideWidth + 20, PageHeight + 2, PageWidth - 40, 40);
             status.TextAlign = ContentAlignment.MiddleLeft;
             Controls.Add(status);
+            stretch.Add(status, moveY: true, growX: true);
 
             // Seite 1: Spielen
             hero = new HeroPanel();
@@ -123,6 +125,10 @@ namespace NxLauncher
             add.Click += (s, e) => AddServer();
             card.Controls.Add(add);
             home.Controls.Add(card);
+            stretch.Add(play, moveY: true);
+            stretch.Add(mode, moveY: true);
+            stretch.Add(direct, moveY: true);
+            stretch.Add(card, moveX: true);
 
             // Seite 2: Mods
             mods = new ModsPage(() => GameDir, text => status.Text = text);
@@ -199,6 +205,7 @@ namespace NxLauncher
             options.Controls.Add(custom);
             options.Controls.Add(Theme.Text("Nx Launcher " + typeof(MainForm).Assembly.GetName().Version.ToString(2) + "  Build " + Updater.CurrentBuild, Theme.Muted, 9.5F, false, 30, 460, 300, 24));
 
+            Resize += (s, e) => Arrange();
             ShowMode();
             ShowPage(0);
             if (!testMode)
@@ -209,6 +216,39 @@ namespace NxLauncher
                     await CheckUpdate();
                 };
             }
+        }
+
+        /// <summary>Verteilt alles neu, wenn das Fenster größer oder kleiner wird.</summary>
+        private void Arrange()
+        {
+            if (WindowState == FormWindowState.Minimized)
+            {
+                return;
+            }
+            int dx = Math.Max(0, ClientSize.Width - SideWidth - PageWidth);
+            int dy = Math.Max(0, ClientSize.Height - PageHeight - 44);
+            SuspendLayout();
+            stretch.Apply(dx, dy);
+            mods.Stretch.Apply(dx, dy);
+            capes.Stretch.Apply(dx, dy);
+            skins.Stretch.Apply(dx, dy);
+            ResumeLayout();
+            hero.Invalidate();
+        }
+
+        /// <summary>F11: echtes Vollbild ohne Rahmen, noch einmal F11 oder ESC geht zurück.</summary>
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            bool full = FormBorderStyle == FormBorderStyle.None;
+            if (keyData == Keys.F11 || keyData == Keys.Escape && full)
+            {
+                // Erst normal, sonst bleibt die Taskleiste sichtbar.
+                WindowState = FormWindowState.Normal;
+                FormBorderStyle = full ? FormBorderStyle.Sizable : FormBorderStyle.None;
+                WindowState = full ? FormWindowState.Normal : FormWindowState.Maximized;
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         /// <summary>Direktstart geht, wenn Prism installiert und einmal geöffnet wurde.</summary>
@@ -250,12 +290,14 @@ namespace NxLauncher
             CreateControl();
             hero.Figure.Check();
             ShowServers();
+            ClientSize = new Size(1500, 850);
+            Arrange();
             for (int i = 0; i < pages.Count; i++)
             {
                 ShowPage(i);
-                using (var image = new Bitmap(PageWidth, PageHeight))
+                using (var image = new Bitmap(pages[i].Width, pages[i].Height))
                 {
-                    pages[i].DrawToBitmap(image, new Rectangle(0, 0, PageWidth, PageHeight));
+                    pages[i].DrawToBitmap(image, new Rectangle(0, 0, pages[i].Width, pages[i].Height));
                 }
             }
         }
@@ -267,6 +309,7 @@ namespace NxLauncher
             page.Visible = false;
             pages.Add(page);
             Controls.Add(page);
+            stretch.Add(page, growX: true, growY: true);
 
             var tab = new NxTab(name, index) { Bounds = new Rectangle(0, 92 + index * 48, SideWidth, 44) };
             tab.Click += (s, e) => ShowPage(index);

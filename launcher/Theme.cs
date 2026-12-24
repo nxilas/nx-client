@@ -304,7 +304,23 @@ namespace NxLauncher
     /// <summary>Startseite mit gemaltem Pixelbild und der eigenen Figur. Alles wird doppelt so groß gezeichnet.</summary>
     internal sealed class HeroPanel : Panel
     {
-        private static readonly Rectangle FigureArea = new Rectangle(170, 2, Avatar.Width * 2, Avatar.Height * 2);
+        /// <summary>Bild füllt immer die ganze Seite und steht unten auf.</summary>
+        private float Zoom
+        {
+            get { return Math.Max(2F, Math.Max((float)Width / picture.Width, (float)Height / picture.Height)); }
+        }
+
+        private Rectangle Area(float x, float y, int width, int height)
+        {
+            float zoom = Zoom;
+            float top = Math.Min(0F, Height - picture.Height * zoom);
+            return new Rectangle((int)(x * zoom), (int)(top + y * zoom), (int)Math.Ceiling(width * zoom), (int)Math.Ceiling(height * zoom));
+        }
+
+        private Rectangle FigureArea
+        {
+            get { return Area(85, 1, Avatar.Width, Avatar.Height); }
+        }
 
         public readonly Avatar Figure = new Avatar();
         private readonly Image picture = Images.Embedded("hero.png");
@@ -348,7 +364,7 @@ namespace NxLauncher
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            Theme.DrawPixels(e.Graphics, picture, new Rectangle(0, 0, picture.Width * 2, picture.Height * 2),
+            Theme.DrawPixels(e.Graphics, picture, Area(0, 0, picture.Width, picture.Height),
                 new Rectangle(0, 0, picture.Width, picture.Height));
             Theme.DrawPixels(e.Graphics, figureImage, FigureArea, new Rectangle(0, 0, Avatar.Width, Avatar.Height));
             base.OnPaint(e);
