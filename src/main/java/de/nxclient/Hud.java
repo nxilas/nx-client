@@ -1,0 +1,200 @@
+package de.nxclient;
+
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Alle Anzeigen auf dem Bildschirm. */
+public final class Hud {
+    private static final EquipmentSlot[] ARMOR = {
+            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND
+    };
+    private static final int KEY = 20;
+
+    /** Eine Textzeile mit Farbe und (bei Rüstung) einem Gegenstand davor. */
+    private record Line(ItemStack item, String text, int color) {
+    }
+
+    public record Box(int x, int y, int w, int h) {
+    }
+
+    private Hud() {
+    }
+
+    public static void renderInGame(GuiGraphics g) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.options.hideGui || mc.screen instanceof HudEditorScreen
+                || mc.getDebugOverlay().showDebugScreen()) {
+            return;
+        }
+        for (Module m : Module.values()) {
+            if (m.category == Module.Category.HUD && m.enabled) {
+                render(g, m, false);
+            }
+        }
+    }
+
+    /** Zeichnet eine Anzeige. Mit preview = true gibt es Beispielwerte, wenn nichts da ist. */
+    public static Box render(GuiGraphics g, Module m, boolean preview) {
+        if (m == Module.KEYS) {
+            Box box = place(g, m, KEY * 3 + 4, KEY * 2 + 32);
+            keys(g, box.x(), box.y());
+            return box;
+        }
+        List<Line> lines = lines(m, preview);
+        if (lines.isEmpty()) {
+            return null;
+        }
+        Font font = Ui.font();
+        int width = 0;
+        int height = 4;
+        for (Line line : lines) {
+            width = Math.max(width, font.width(line.text()) + (line.item() == null ? 0 : 19));
+            height += line.item() == null ? 11 : 17;
+        }
+        Box box = place(g, m, width + 8, height);
+        g.fill(box.x(), box.y(), box.x() + box.w(), box.y() + box.h(), Ui.HUD_BG);
+        g.fill(box.x(), box.y(), box.x() + 2, box.y() + box.h(), Ui.RED);
+        int y = box.y() + 3;
+        for (Line line : lines) {
+            int x = box.x() + 5;
+            if (line.item() == null) {
+                g.drawString(font, line.text(), x, y, line.color(), true);
+                y += 11;
+            } else {
+                g.renderItem(line.item(), x, y - 2);
+                g.drawString(font, line.text(), x + 19, y + 2, line.color(), true);
+                y += 17;
+            }
+        }
+        return box;
+    }
+
+    private static Box place(GuiGraphics g, Module m, int w, int h) {
+        int x = (int) Math.round(m.x * Math.max(0, g.guiWidth() - w));
+        int y = (int) Math.round(m.y * Math.max(0, g.guiHeight() - h));
+        return new Box(x, y, w, h);
+    }
+
+    private static List<Line> lines(Module m, boolean preview) {
+        Minecraft mc = Minecraft.getInstance();
+        List<Line> out = new ArrayList<>();
+        switch (m) {
+            case FPS -> out.add(text(mc.getFps() + " FPS"));
+            case COORDS -> {
+                if (mc.player != null) {
+                    out.add(text("XYZ " + mc.player.getBlockX() + " / " + mc.player.getBlockY()
+                            + " / " + mc.player.getBlockZ() + "  " + direction(mc)));
+                } else if (preview) {
+                    out.add(text("XYZ 100 / 64 / -200  N"));
+                }
+            }
+            case PING -> {
+                int ping = ping(mc);
+                if (ping >= 0) {
+                    out.add(new Line(null, ping + " ms", ping < 80 ? 0xFF6BE675 : ping < 180 ? 0xFFFFD34D : 0xFFFF5C5C));
+                } else if (preview) {
+                    out.add(text("25 ms"));
+                }
+            }
+            case ARMOR -> armor(mc, out, preview);
+            case POTIONS -> potions(mc, out, preview);
+            default -> {
+            }
+        }
+        return out;
+    }
+
+    private static Line text(String s) {
+        return new Line(null, s, Ui.TEXT);
+    }
+
+    private static String direction(Minecraft mc) {
+        return switch (mc.player.getDirection()) {
+            case NORTH -> "N";
+            case EAST -> "O";
+            case SOUTH -> "S";
+            case WEST -> "W";
+            default -> "";
+        };
+    }
+
+    private static int ping(Minecraft mc) {
+        if (mc.player == null || mc.getConnection() == null) {
+            return -1;
+        }
+        PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+        return info == null ? -1 : info.getLatency();
+    }
+
+    private static void armor(Minecraft mc, List<Line> out, boolean preview) {
+        if (mc.player != null) {
+            for (EquipmentSlot slot : ARMOR) {
+                ItemStack stack = mc.player.getItemBySlot(slot);
+                if (stack.isEmpty()) {
+                    continue;
+                }
+                if (stack.isDamageableItem()) {
+                    int max = stack.getMaxDamage();
+                    int left = max - stack.getDamageValue();
+                    float part = max == 0 ? 1 : (float) left / max;
+                    int color = part > 0.5F ? 0xFF6BE675 : part > 0.2F ? 0xFFFFD34D : 0xFFFF5C5C;
+                    out.add(new Line(stack, String.valueOf(left), color));
+                } else if (slot != EquipmentSlot.MAINHAND) {
+                    out.add(new Line(stack, "", Ui.TEXT));
+                }
+            }
+        }
+        if (out.isEmpty() && preview) {
+            out.add(text("Rüstung"));
+        }
+    }
+
+    private static void potions(Minecraft mc, List<Line> out, boolean preview) {
+        if (mc.player != null) {
+            for (MobEffectInstance effect : mc.player.getActiveEffects()) {
+                String name = effect.getEffect().value().getDisplayName().getString();
+                if (effect.getAmplifier() > 0) {
+                    name += " " + (effect.getAmplifier() + 1);
+                }
+                out.add(new Line(null, name + "  " + time(effect), 0xFF000000 | effect.getEffect().value().getColor()));
+            }
+        }
+        if (out.isEmpty() && preview) {
+            out.add(text("Schnelligkeit 2  1:30"));
+        }
+    }
+
+    private static String time(MobEffectInstance effect) {
+        if (effect.isInfiniteDuration()) {
+            return "∞";
+        }
+        int seconds = effect.getDuration() / 20;
+        return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
+    }
+
+    private static void keys(GuiGraphics g, int x, int y) {
+        Minecraft mc = Minecraft.getInstance();
+        int step = KEY + 2;
+        key(g, "W", mc.options.keyUp, x + step, y, KEY, KEY);
+        key(g, "A", mc.options.keyLeft, x, y + step, KEY, KEY);
+        key(g, "S", mc.options.keyDown, x + step, y + step, KEY, KEY);
+        key(g, "D", mc.options.keyRight, x + step * 2, y + step, KEY, KEY);
+        key(g, "LMB", mc.options.keyAttack, x, y + step * 2, 31, 14);
+        key(g, "RMB", mc.options.keyUse, x + 33, y + step * 2, 31, 14);
+        key(g, "—", mc.options.keyJump, x, y + step * 2 + 16, 64, 12);
+    }
+
+    private static void key(GuiGraphics g, String name, KeyMapping key, int x, int y, int w, int h) {
+        g.fill(x, y, x + w, y + h, key.isDown() ? Ui.RED : Ui.HUD_BG);
+        Ui.centered(g, name, x + w / 2, y + (h - 8) / 2, Ui.TEXT);
+    }
+}

@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "de.nxclient.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["GameRendererMixin", "LightTextureMixin", "MinecraftMixin", "OptionInstanceMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

@@ -1,0 +1,58 @@
+package de.nxclient;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** Speichert die Einstellungen in config/nxclient.json. */
+public final class Config {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("nxclient.json");
+
+    private Config() {
+    }
+
+    public static void load() {
+        if (!Files.exists(FILE)) {
+            return;
+        }
+        try {
+            JsonObject root = GSON.fromJson(Files.readString(FILE), JsonObject.class);
+            if (root == null) {
+                return;
+            }
+            for (Module m : Module.values()) {
+                if (!root.has(m.name())) {
+                    continue;
+                }
+                JsonObject o = root.getAsJsonObject(m.name());
+                m.enabled = o.get("enabled").getAsBoolean();
+                m.x = Math.clamp(o.get("x").getAsDouble(), 0.0, 1.0);
+                m.y = Math.clamp(o.get("y").getAsDouble(), 0.0, 1.0);
+            }
+        } catch (Exception e) {
+            NxClient.LOGGER.warn("Einstellungen konnten nicht geladen werden", e);
+        }
+    }
+
+    public static void save() {
+        JsonObject root = new JsonObject();
+        for (Module m : Module.values()) {
+            JsonObject o = new JsonObject();
+            o.addProperty("enabled", m.enabled);
+            o.addProperty("x", m.x);
+            o.addProperty("y", m.y);
+            root.add(m.name(), o);
+        }
+        try {
+            Files.createDirectories(FILE.getParent());
+            Files.writeString(FILE, GSON.toJson(root));
+        } catch (Exception e) {
+            NxClient.LOGGER.warn("Einstellungen konnten nicht gespeichert werden", e);
+        }
+    }
+}

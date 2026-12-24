@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "nxclient",
+  "version": "${version}",
+  "name": "Nx Client",
+  "description": "Eigener Client mit Menü, HUD, Zoom und Fullbright.",
+  "license": "All-Rights-Reserved",
+  "icon": "assets/nxclient/icon.png",
+  "environment": "client",
+  "entrypoints": { "client": ["de.nxclient.NxClient"] },
+  "mixins": ["nxclient.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
