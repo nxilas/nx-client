@@ -12,7 +12,7 @@ namespace NxLauncher
 {
     internal sealed class MainForm : Form
     {
-        private const int SideWidth = 130;
+        private const int SideWidth = 170;
         private const int PageWidth = 830;
         private const int PageHeight = 500;
 
@@ -35,11 +35,12 @@ namespace NxLauncher
         private readonly Button play;
         private readonly Button direct;
         private readonly Label mode;
+        private readonly HeroPanel hero;
         private readonly ModsPage mods;
         private readonly CapesPage capes;
         private readonly SkinsPage skins;
         private readonly List<Panel> pages = new List<Panel>();
-        private readonly List<Button> tabs = new List<Button>();
+        private readonly List<NxTab> tabs = new List<NxTab>();
         private bool busy;
 
         public MainForm(bool testMode)
@@ -60,15 +61,18 @@ namespace NxLauncher
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
+            Theme.DarkTitle(this);
             BackColor = Theme.Back;
             ForeColor = Theme.Light;
             Font = new Font("Segoe UI", 10F);
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
             var side = new Panel { BackColor = Theme.Side, Bounds = new Rectangle(0, 0, SideWidth, ClientSize.Height) };
-            Label logo = Theme.Text("NX", Theme.Accent, 30F, true, 0, 14, SideWidth, 60);
-            logo.TextAlign = ContentAlignment.MiddleCenter;
-            side.Controls.Add(logo);
+            side.Controls.Add(new PictureBox
+            {
+                Image = Images.Embedded("logo.png"), SizeMode = PictureBoxSizeMode.CenterImage, BackColor = Theme.Side,
+                Bounds = new Rectangle(0, 18, SideWidth, 48)
+            });
             Controls.Add(side);
 
             status = Theme.Text(L.T("Bereit", "Ready"), Theme.Muted, 9.5F, false, SideWidth + 20, PageHeight + 2, PageWidth - 40, 40);
@@ -76,38 +80,35 @@ namespace NxLauncher
             Controls.Add(status);
 
             // Seite 1: Spielen
-            Panel home = AddPage(side, L.T("Spielen", "Play"), new HeroPanel());
-            var title = new FlowLayoutPanel
-            {
-                AutoSize = true, WrapContents = false, Location = new Point(28, 36), BackColor = Color.Transparent
-            };
-            title.Controls.Add(TitleLabel("NX", Theme.Accent));
-            title.Controls.Add(TitleLabel("CLIENT", Theme.Light));
-            home.Controls.Add(title);
-            home.Controls.Add(Theme.Text("Minecraft Java 1.21.11", Theme.Muted, 11F, false, 36, 118, 300, 26));
-            play = Theme.Button(L.T("SPIELEN", "PLAY"), Theme.Accent, 36, 290, 400, 74);
-            play.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
+            hero = new HeroPanel();
+            Panel home = AddPage(side, L.T("Spielen", "Play"), hero);
+            play = Theme.Button(L.T("SPIELEN", "PLAY"), Theme.Accent, 28, 392, 300, 62);
+            play.Font = new Font("Segoe UI", 19F, FontStyle.Bold);
             play.Click += async (s, e) => await Start(null);
             home.Controls.Add(play);
-            mode = Theme.Text("", Theme.Muted, 10F, false, 36, 256, 420, 26);
+            mode = Theme.Text("", Theme.Light, 9.5F, false, 26, 464, 420, 24);
             home.Controls.Add(mode);
-            direct = Theme.Button(L.T("Direktstart einrichten", "Set up direct start"), Theme.DarkAccent, 36, 376, 400, 40);
+            direct = Theme.Button(L.T("Direktstart einrichten", "Set up direct start"), Theme.Row, 28, 344, 300, 38);
             direct.Click += (s, e) => SetUpDirect();
             home.Controls.Add(direct);
-            Activated += (s, e) => ShowMode();
+            Activated += async (s, e) =>
+            {
+                ShowMode();
+                await ShowFigure();
+            };
 
-            var card = new Panel { BackColor = Theme.Card, Bounds = new Rectangle(480, 24, 330, 452) };
-            card.Controls.Add(Theme.Text(L.T("SCHNELL BEITRETEN", "QUICK JOIN"), Theme.Light, 11F, true, 14, 12, 220, 26));
-            Button refresh = Theme.Button(L.T("Neu laden", "Refresh"), Theme.Row, 232, 10, 86, 28);
+            var card = new Panel { BackColor = Theme.Card, Bounds = new Rectangle(524, 24, 282, 452) };
+            card.Controls.Add(Theme.Text(L.T("Deine Server", "Your servers"), Theme.Light, 12F, true, 12, 11, 160, 28));
+            Button refresh = Theme.Button(L.T("Neu laden", "Refresh"), Theme.Row, 184, 11, 86, 28);
             refresh.Font = new Font("Segoe UI", 8.5F);
             refresh.Click += (s, e) => ShowServers();
             card.Controls.Add(refresh);
-            serverList = new Panel { BackColor = Theme.Card, Bounds = new Rectangle(12, 48, 306, 352) };
+            serverList = new Panel { BackColor = Theme.Card, Bounds = new Rectangle(12, 50, 258, 348) };
             card.Controls.Add(serverList);
             serverInput = new TextBox
             {
                 BackColor = Theme.Row, ForeColor = Theme.Light, BorderStyle = BorderStyle.FixedSingle,
-                Bounds = new Rectangle(12, 410, 196, 28), Font = new Font("Segoe UI", 11F), MaxLength = 100
+                Bounds = new Rectangle(12, 410, 150, 28), Font = new Font("Segoe UI", 11F), MaxLength = 100
             };
             serverInput.KeyDown += (s, e) =>
             {
@@ -118,7 +119,7 @@ namespace NxLauncher
                 }
             };
             card.Controls.Add(serverInput);
-            Button add = Theme.Button(L.T("Hinzufügen", "Add"), Theme.DarkAccent, 216, 409, 102, 30);
+            Button add = Theme.Button(L.T("Hinzufügen", "Add"), Theme.DarkAccent, 170, 409, 100, 30);
             add.Click += (s, e) => AddServer();
             card.Controls.Add(add);
             home.Controls.Add(card);
@@ -196,7 +197,7 @@ namespace NxLauncher
                 }
             };
             options.Controls.Add(custom);
-            options.Controls.Add(Theme.Text("Nx Launcher 2.1  Build " + Updater.CurrentBuild, Theme.Muted, 9.5F, false, 30, 460, 300, 24));
+            options.Controls.Add(Theme.Text("Nx Launcher " + typeof(MainForm).Assembly.GetName().Version.ToString(2) + "  Build " + Updater.CurrentBuild, Theme.Muted, 9.5F, false, 30, 460, 300, 24));
 
             ShowMode();
             ShowPage(0);
@@ -247,6 +248,7 @@ namespace NxLauncher
         public void BuildCheck()
         {
             CreateControl();
+            hero.Figure.Check();
             ShowServers();
             for (int i = 0; i < pages.Count; i++)
             {
@@ -258,15 +260,6 @@ namespace NxLauncher
             }
         }
 
-        private static Label TitleLabel(string text, Color color)
-        {
-            return new Label
-            {
-                Text = text, ForeColor = color, Font = new Font("Segoe UI", 42F, FontStyle.Bold),
-                AutoSize = true, Margin = Padding.Empty, BackColor = Color.Transparent
-            };
-        }
-
         private Panel AddPage(Panel side, string name, Panel page)
         {
             int index = pages.Count;
@@ -275,7 +268,7 @@ namespace NxLauncher
             pages.Add(page);
             Controls.Add(page);
 
-            Button tab = Theme.Button(name, Theme.Side, 0, 92 + index * 52, SideWidth, 46);
+            var tab = new NxTab(name, index) { Bounds = new Rectangle(0, 92 + index * 48, SideWidth, 44) };
             tab.Click += (s, e) => ShowPage(index);
             tabs.Add(tab);
             side.Controls.Add(tab);
@@ -287,9 +280,13 @@ namespace NxLauncher
             for (int i = 0; i < pages.Count; i++)
             {
                 pages[i].Visible = i == index;
-                tabs[i].BackColor = i == index ? Theme.DarkAccent : Theme.Side;
+                tabs[i].Active = i == index;
             }
-            if (pages[index] == capes)
+            if (pages[index] == hero)
+            {
+                await ShowFigure();
+            }
+            else if (pages[index] == capes)
             {
                 capes.Reload();
             }
@@ -300,6 +297,19 @@ namespace NxLauncher
             else if (pages[index] == mods && !testMode)
             {
                 await mods.Reload();
+            }
+        }
+
+        /// <summary>Zeigt Skin und Kosmetik sofort und holt danach den aktuellen Skin vom Konto.</summary>
+        private async Task ShowFigure()
+        {
+            string folder = GameDir;
+            hero.Figure.Load(folder);
+            hero.Redraw();
+            if (!testMode && await hero.Figure.Refresh(folder) && !hero.IsDisposed)
+            {
+                hero.Figure.Load(folder);
+                hero.Redraw();
             }
         }
 
@@ -321,26 +331,35 @@ namespace NxLauncher
             if (y == 0)
             {
                 serverList.Controls.Add(Theme.Text(L.T("Noch kein Server. Gib unten eine Adresse ein.", "No server yet. Enter an address below."),
-                    Theme.Muted, 10F, false, 4, 8, 290, 44));
+                    Theme.Muted, 10F, false, 4, 8, 250, 44));
             }
         }
 
         private Panel ServerRow(string address, int y)
         {
-            var row = new Panel { BackColor = Theme.Row, Bounds = new Rectangle(0, y, 306, 52) };
-            Label name = Theme.Text(address, Theme.Light, 10.5F, true, 10, 6, 176, 22);
+            var row = new Panel { BackColor = Theme.Row, Bounds = new Rectangle(0, y, 258, 52) };
+            var icon = new ServerIcon(address) { BackColor = Theme.Row, Bounds = new Rectangle(8, 8, 36, 36) };
+            row.Controls.Add(icon);
+            Label name = Theme.Text(address, Theme.Light, 10F, true, 48, 7, 118, 20);
             name.AutoEllipsis = true;
+            name.UseMnemonic = false;
             row.Controls.Add(name);
-            Label info = Theme.Text(L.T("Wird geprüft ...", "Checking ..."), Theme.Muted, 9F, false, 10, 28, 176, 20);
+            var bars = new PingBars { BackColor = Theme.Row, Location = new Point(51, 30) };
+            row.Controls.Add(bars);
+            Label info = Theme.Text(L.T("lädt ...", "loading ..."), Theme.Muted, 8.5F, false, 72, 28, 94, 18);
+            info.AutoEllipsis = true;
             row.Controls.Add(info);
 
-            Button join = Theme.Button(L.T("Beitreten", "Join"), Theme.Accent, 190, 11, 80, 30);
-            join.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            Button join = Theme.Button(L.T("Beitreten", "Join"), Theme.Accent, 166, 11, 68, 30);
+            join.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             join.Click += async (s, e) => await Start(address);
             row.Controls.Add(join);
 
-            Button remove = Theme.Button("x", Theme.Row, 274, 11, 28, 30);
-            remove.ForeColor = Theme.Muted;
+            Label remove = Theme.Text("×", Theme.Muted, 12F, false, 235, 12, 22, 26);
+            remove.TextAlign = ContentAlignment.MiddleCenter;
+            remove.Cursor = Cursors.Hand;
+            remove.MouseEnter += (s, e) => remove.ForeColor = Theme.Bad;
+            remove.MouseLeave += (s, e) => remove.ForeColor = Theme.Muted;
             remove.Click += (s, e) =>
             {
                 settings.Servers.Remove(address);
@@ -351,12 +370,12 @@ namespace NxLauncher
 
             if (!testMode)
             {
-                LoadStatus(address, info);
+                LoadStatus(address, info, bars, icon);
             }
             return row;
         }
 
-        private static async void LoadStatus(string address, Label info)
+        private static async void LoadStatus(string address, Label info, PingBars bars, ServerIcon icon)
         {
             ServerStatus result = await ServerPing.Query(address);
             if (info.IsDisposed)
@@ -366,11 +385,21 @@ namespace NxLauncher
             if (result == null)
             {
                 info.Text = "Offline";
-                info.ForeColor = Theme.Muted;
                 return;
             }
-            info.Text = result.Online + " / " + result.Max + "   " + result.Ping + " ms";
-            info.ForeColor = result.Ping < 80 ? Theme.Good : result.Ping < 180 ? Theme.Middle : Theme.Bad;
+            info.Text = result.Online.ToString("N0") + " online";
+            bars.SetPing(result.Ping);
+            if (result.Icon != null)
+            {
+                try
+                {
+                    icon.SetImage(Images.Load(result.Icon));
+                }
+                catch (ArgumentException)
+                {
+                    // Kaputtes Logo: Der Buchstabe bleibt stehen.
+                }
+            }
         }
 
         private void AddServer()
@@ -417,6 +446,7 @@ namespace NxLauncher
             {
                 string exe = Prism.FindExe();
                 settings.WriteForGame(game);
+                new ModManager(GameDir).ApplyWaiting();
                 if (exe != null && prism.SetUp)
                 {
                     await prism.Prepare(minecraft, game, settings.MemoryGb, s => status.Text = s);
@@ -452,22 +482,7 @@ namespace NxLauncher
         /// <summary>Solange das Spiel läuft, ist die Mod-Datei gesperrt.</summary>
         private bool GameRunning()
         {
-            string file = Path.Combine(GameDir, "mods", "nx-client.jar");
-            if (!File.Exists(file))
-            {
-                return false;
-            }
-            try
-            {
-                using (File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-                {
-                    return false;
-                }
-            }
-            catch (IOException)
-            {
-                return true;
-            }
+            return ModManager.GameRunning(GameDir);
         }
 
         private static List<Process> LauncherProcesses()

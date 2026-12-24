@@ -8,10 +8,13 @@
     <RootNamespace>NxLauncher</RootNamespace>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <BuildNumber Condition="'$(BuildNumber)' == ''">0</BuildNumber>
-    <Version>2.6.0.$(BuildNumber)</Version>
+    <Version>2.9.1.$(BuildNumber)</Version>
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="PresentationCore" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Net.Http" />
@@ -21,6 +24,13 @@
     <EmbeddedResource Include="../src/main/resources/assets/nxclient/textures/capes.png" LogicalName="capes.png" />
     <EmbeddedResource Include="../src/main/resources/assets/nxclient/capes.txt" LogicalName="capes.txt" />
     <EmbeddedResource Include="skins.png" LogicalName="skins.png" />
+    <EmbeddedResource Include="../src/main/resources/assets/nxclient/textures/wings.png" LogicalName="wings.png" />
+    <EmbeddedResource Include="../src/main/resources/assets/nxclient/textures/cloth.png" LogicalName="cloth.png" />
+    <EmbeddedResource Include="../src/main/resources/assets/nxclient/textures/auraparts.png" LogicalName="auraparts.png" />
+    <EmbeddedResource Include="../src/main/resources/assets/nxclient/hats.txt" LogicalName="hats.txt" />
+    <EmbeddedResource Include="hero.png" LogicalName="hero.png" />
+    <EmbeddedResource Include="logo.png" LogicalName="logo.png" />
+    <EmbeddedResource Include="icons.png" LogicalName="icons.png" />
     <EmbeddedResource Include="skins.txt" LogicalName="skins.txt" />
   </ItemGroup>
 </Project>

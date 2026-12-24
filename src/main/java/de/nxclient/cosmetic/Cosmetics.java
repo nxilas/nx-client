@@ -76,6 +76,12 @@ public final class Cosmetics {
             return;
         }
         started = true;
+        try {
+            // Der Launcher zeigt damit den richtigen Skin an.
+            Files.writeString(gameDir().resolve("nx-player.txt"), mc.getUser().getName());
+        } catch (IOException e) {
+            NxClient.LOGGER.warn("Spielername konnte nicht gespeichert werden", e);
+        }
         if (Files.exists(customCapeFile())) {
             try {
                 register(ownName(), Files.readAllBytes(customCapeFile()));

@@ -21,6 +21,17 @@ namespace NxLauncher
 
         private static readonly Dictionary<string, List<Entry>> Cache = new Dictionary<string, List<Entry>>();
 
+        public static string EmbeddedText(string name)
+        {
+            return Encoding.UTF8.GetString(Resource(name));
+        }
+
+        /// <summary>Lädt ein eingebautes Bild für die Oberfläche.</summary>
+        public static Bitmap Embedded(string name)
+        {
+            return Load(Resource(name));
+        }
+
         /// <summary>Schneidet alle Bilder aus dem Sammelbild ("capes" oder "skins").</summary>
         public static List<Entry> BuiltIn(string kind)
         {

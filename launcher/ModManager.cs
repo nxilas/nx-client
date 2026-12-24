@@ -12,7 +12,15 @@ using System.Web.Script.Serialization;
 
 namespace NxLauncher
 {
-    /// <summary>Eine installierte Mod.</summary>
+    /// <summary>Was die Seite verwaltet.</summary>
+    internal enum ContentKind
+    {
+        Mod,
+        Pack,
+        Shader
+    }
+
+    /// <summary>Eine installierte Mod, ein Ressourcenpaket oder ein Shader.</summary>
     internal sealed class ModInfo
     {
         public string File;
@@ -22,6 +30,8 @@ namespace NxLauncher
         public bool Enabled;
         /// <summary>Gehört fest zum Client und kann nicht ausgeschaltet werden.</summary>
         public bool Locked;
+        /// <summary>Shader werden im Spiel ausgesucht, nicht im Launcher.</summary>
+        public bool CanToggle = true;
         public Bitmap Icon;
     }
 
@@ -35,18 +45,64 @@ namespace NxLauncher
         public long Downloads;
     }
 
-    /// <summary>Verwaltet die Mods im Spielordner.</summary>
+    /// <summary>Eine Seite der Suche.</summary>
+    internal sealed class ModPage
+    {
+        public readonly List<ModHit> Hits = new List<ModHit>();
+        public int Total;
+    }
+
+    /// <summary>Verwaltet Mods, Ressourcenpakete und Shader im Spielordner.</summary>
     internal sealed class ModManager
     {
         public const int IconSize = 44;
         private const string Off = ".disabled";
         private const string FabricApiProject = "P7dR8mSH";
+        private const string IrisProject = "iris";
 
+        public const int PageSize = 40;
+        // Weiter hinten antwortet die Suche nicht mehr zuverlässig. Alles andere findet man über das Suchfeld.
+        private const int MaxResults = 10000;
+
+        private readonly string gameDir;
         private readonly string folder;
+        private readonly string waiting;
+        private readonly string registry;
+        private readonly ContentKind kind;
 
-        public ModManager(string gameDir)
+        public ModManager(string gameDir, ContentKind kind = ContentKind.Mod)
         {
-            folder = Path.Combine(gameDir, "mods");
+            this.gameDir = gameDir;
+            this.kind = kind;
+            folder = Folder(gameDir, kind);
+            waiting = Path.Combine(gameDir, "nx-wartet");
+            registry = Path.Combine(gameDir, "nx-installiert.json");
+        }
+
+        public static string Folder(string gameDir, ContentKind kind)
+        {
+            return Path.Combine(gameDir, kind == ContentKind.Mod ? "mods" : kind == ContentKind.Pack ? "resourcepacks" : "shaderpacks");
+        }
+
+        /// <summary>Solange das Spiel läuft, sind die Mod-Dateien gesperrt.</summary>
+        public static bool GameRunning(string gameDir)
+        {
+            string file = Path.Combine(gameDir, "mods", "nx-client.jar");
+            if (!File.Exists(file))
+            {
+                return false;
+            }
+            try
+            {
+                using (File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    return false;
+                }
+            }
+            catch (IOException)
+            {
+                return true;
+            }
         }
 
         private static JavaScriptSerializer Json()
@@ -62,6 +118,12 @@ namespace NxLauncher
             {
                 return new List<ModInfo>();
             }
+            if (kind != ContentKind.Mod)
+            {
+                List<string> active = kind == ContentKind.Pack ? ActivePacks() : new List<string>();
+                return Directory.GetFiles(folder, "*.zip").Select(f => ReadPack(f, active))
+                    .OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            }
             return Directory.GetFiles(folder)
                 .Where(f => f.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)
                     || f.EndsWith(".jar" + Off, StringComparison.OrdinalIgnoreCase))
@@ -69,6 +131,99 @@ namespace NxLauncher
                 .OrderByDescending(m => m.Locked)
                 .ThenBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
+        }
+
+        /// <summary>Liest das Bild aus dem Paket. Der Name kommt vom Dateinamen.</summary>
+        private ModInfo ReadPack(string file, List<string> active)
+        {
+            string name = Path.GetFileName(file);
+            var pack = new ModInfo
+            {
+                File = file,
+                Id = "",
+                Name = Path.GetFileNameWithoutExtension(file).Replace('_', ' '),
+                CanToggle = kind == ContentKind.Pack,
+                Enabled = active.Contains("file/" + name),
+                Version = kind == ContentKind.Shader ? L.T("Im Spiel aussuchen", "Choose it in the game") : ""
+            };
+            try
+            {
+                using (ZipArchive zip = ZipFile.OpenRead(file))
+                {
+                    ZipArchiveEntry entry = zip.GetEntry("pack.png");
+                    if (entry != null)
+                    {
+                        using (Stream stream = entry.Open())
+                        using (var memory = new MemoryStream())
+                        {
+                            stream.CopyTo(memory);
+                            pack.Icon = Scale(memory.ToArray());
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // Dann eben ohne Bild.
+            }
+            return pack;
+        }
+
+        // ---------- Ressourcenpakete an und aus ----------
+
+        private string OptionsFile
+        {
+            get { return Path.Combine(gameDir, "options.txt"); }
+        }
+
+        private List<string> ActivePacks()
+        {
+            const string key = "resourcePacks:";
+            try
+            {
+                if (File.Exists(OptionsFile))
+                {
+                    string line = File.ReadAllLines(OptionsFile).FirstOrDefault(l => l.StartsWith(key, StringComparison.Ordinal));
+                    if (line != null)
+                    {
+                        return Json().Deserialize<List<string>>(line.Substring(key.Length)) ?? new List<string>();
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // Unlesbar: so tun, als wäre keins an.
+            }
+            return new List<string>();
+        }
+
+        /// <summary>Gibt false zurück, wenn es gerade nur im Spiel geht.</summary>
+        private bool SetActive(string name, bool on)
+        {
+            const string key = "resourcePacks:";
+            if (!File.Exists(OptionsFile) || GameRunning(gameDir))
+            {
+                return false;
+            }
+            List<string> packs = ActivePacks();
+            packs.Remove("file/" + name);
+            if (on)
+            {
+                packs.Add("file/" + name);
+            }
+            string line = key + Json().Serialize(packs);
+            List<string> lines = File.ReadAllLines(OptionsFile).ToList();
+            int index = lines.FindIndex(l => l.StartsWith(key, StringComparison.Ordinal));
+            if (index >= 0)
+            {
+                lines[index] = line;
+            }
+            else
+            {
+                lines.Add(line);
+            }
+            File.WriteAllLines(OptionsFile, lines, new UTF8Encoding(false));
+            return true;
         }
 
         /// <summary>Liest Name, Version und Bild aus der .jar.</summary>
@@ -151,7 +306,7 @@ namespace NxLauncher
         {
             try
             {
-                using (var memory = new MemoryStream(data))
+                using (var memory = new MemoryStream(IsWebp(data) ? WebpToPng(data) : data))
                 using (Image image = Image.FromStream(memory))
                 {
                     var result = new Bitmap(IconSize, IconSize);
@@ -170,8 +325,39 @@ namespace NxLauncher
             }
         }
 
+        private static bool IsWebp(byte[] data)
+        {
+            return data.Length > 12 && data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F'
+                && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P';
+        }
+
+        /// <summary>Viele Logos sind WebP. Das kann nur der neuere Bildleser von Windows.</summary>
+        private static byte[] WebpToPng(byte[] data)
+        {
+            using (var source = new MemoryStream(data))
+            using (var target = new MemoryStream())
+            {
+                var decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(source,
+                    System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(decoder.Frames[0]));
+                encoder.Save(target);
+                return target.ToArray();
+            }
+        }
+
         public void SetEnabled(ModInfo mod, bool enabled)
         {
+            if (kind == ContentKind.Pack)
+            {
+                if (!SetActive(Path.GetFileName(mod.File), enabled))
+                {
+                    throw new InvalidOperationException(L.T("Das geht gerade nur im Spiel: Optionen, Ressourcenpakete.",
+                        "This only works in the game right now: Options, Resource Packs."));
+                }
+                mod.Enabled = enabled;
+                return;
+            }
             string target = enabled ? mod.File.Substring(0, mod.File.Length - Off.Length) : mod.File + Off;
             File.Delete(target);
             File.Move(mod.File, target);
@@ -182,20 +368,51 @@ namespace NxLauncher
         public void Delete(ModInfo mod)
         {
             File.Delete(mod.File);
-        }
-
-        /// <summary>Kopiert eine .jar vom Computer in den Mods-Ordner.</summary>
-        public void Import(string source)
-        {
-            ModInfo mod = Read(source, false);
-            if (mod.Id == "")
+            if (kind == ContentKind.Pack && mod.Enabled)
             {
-                throw new InvalidDataException(Path.GetFileName(source) + L.T(" ist keine Fabric-Mod.", " is not a Fabric mod."));
+                SetActive(Path.GetFileName(mod.File), false);
             }
-            Store(File.ReadAllBytes(source), Path.GetFileName(source));
         }
 
-        private void Store(byte[] data, string name)
+        /// <summary>Kopiert eine Datei vom Computer in den Spielordner. false heißt: kommt erst beim nächsten Start dazu.</summary>
+        public bool Import(string source)
+        {
+            string name = Path.GetFileName(source);
+            if (kind == ContentKind.Mod)
+            {
+                if (Read(source, false).Id == "")
+                {
+                    throw new InvalidDataException(name + L.T(" ist keine Fabric-Mod.", " is not a Fabric mod."));
+                }
+                return Store(File.ReadAllBytes(source), name);
+            }
+            using (ZipArchive zip = ZipFile.OpenRead(source))
+            {
+                bool fits = kind == ContentKind.Pack ? zip.GetEntry("pack.mcmeta") != null
+                    : zip.Entries.Any(e => e.FullName.StartsWith("shaders/", StringComparison.Ordinal));
+                if (!fits)
+                {
+                    throw new InvalidDataException(name + (kind == ContentKind.Pack
+                        ? L.T(" ist kein Ressourcenpaket.", " is not a resource pack.") : L.T(" ist kein Shader.", " is not a shader.")));
+                }
+            }
+            StorePack(File.ReadAllBytes(source), name);
+            return true;
+        }
+
+        /// <summary>Speichert das Paket. Ressourcenpakete werden gleich angeschaltet, wenn das Spiel zu ist.</summary>
+        private void StorePack(byte[] data, string name)
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(Path.Combine(folder, name), data);
+            if (kind == ContentKind.Pack)
+            {
+                SetActive(name, true);
+            }
+        }
+
+        /// <summary>Speichert eine Mod. Läuft das Spiel und ist eine alte Version gesperrt, wartet die Datei bis zum nächsten Start.</summary>
+        private bool Store(byte[] data, string name)
         {
             Directory.CreateDirectory(folder);
             string temp = Path.Combine(folder, name + ".tmp");
@@ -205,7 +422,13 @@ namespace NxLauncher
                 ModInfo added = Read(temp, false);
                 if (added.Id == "nxclient" || added.Id == "fabric-api")
                 {
-                    return;
+                    return true;
+                }
+                string target = Path.Combine(folder, name);
+                if (File.Exists(target))
+                {
+                    // Genau diese Version ist schon da.
+                    return true;
                 }
                 if (added.Id != "")
                 {
@@ -220,9 +443,14 @@ namespace NxLauncher
                         }
                     }
                 }
-                string target = Path.Combine(folder, name);
-                File.Delete(target);
                 File.Move(temp, target);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Directory.CreateDirectory(waiting);
+                File.WriteAllBytes(Path.Combine(waiting, name), data);
+                return false;
             }
             finally
             {
@@ -230,19 +458,70 @@ namespace NxLauncher
             }
         }
 
+        /// <summary>Vor dem Spielstart: Mods einsetzen, die beim letzten Mal gesperrt waren.</summary>
+        public void ApplyWaiting()
+        {
+            if (!Directory.Exists(waiting))
+            {
+                return;
+            }
+            foreach (string file in Directory.GetFiles(waiting))
+            {
+                if (Store(File.ReadAllBytes(file), Path.GetFileName(file)))
+                {
+                    File.Delete(file);
+                }
+            }
+        }
+
+        // ---------- Merken, was installiert ist ----------
+
+        private Dictionary<string, string> Registry()
+        {
+            try
+            {
+                if (File.Exists(registry))
+                {
+                    return Json().Deserialize<Dictionary<string, string>>(File.ReadAllText(registry)) ?? new Dictionary<string, string>();
+                }
+            }
+            catch (Exception)
+            {
+                // Kaputte Datei: neu anfangen.
+            }
+            return new Dictionary<string, string>();
+        }
+
+        private void Remember(string projectId, string name)
+        {
+            Dictionary<string, string> all = Registry();
+            all[projectId] = name;
+            File.WriteAllText(registry, Json().Serialize(all), new UTF8Encoding(false));
+        }
+
+        /// <summary>Projekte aus der Liste, deren Datei noch da ist.</summary>
+        public HashSet<string> InstalledProjects()
+        {
+            return new HashSet<string>(Registry().Where(p => File.Exists(Path.Combine(folder, p.Value))
+                || File.Exists(Path.Combine(folder, p.Value + Off)) || File.Exists(Path.Combine(waiting, p.Value))).Select(p => p.Key));
+        }
+
         // ---------- Modrinth ----------
 
-        /// <summary>Sucht Fabric-Mods für dieses Minecraft. Ohne Text kommen die beliebtesten.</summary>
-        public static async Task<List<ModHit>> Search(string text)
+        /// <summary>Durchsucht alles auf Modrinth, was zu diesem Minecraft passt.</summary>
+        /// <param name="sort">relevance, downloads, newest oder updated</param>
+        public static async Task<ModPage> Search(ContentKind kind, string text, string sort, int page)
         {
-            string facets = "[[\"project_type:mod\"],[\"categories:fabric\"],[\"versions:" + Installer.Game + "\"]]";
-            string url = "https://api.modrinth.com/v2/search?limit=30&index=" + (text == "" ? "downloads" : "relevance")
+            string type = kind == ContentKind.Mod ? "mod" : kind == ContentKind.Pack ? "resourcepack" : "shader";
+            string facets = "[[\"project_type:" + type + "\"]," + (kind == ContentKind.Mod ? "[\"categories:fabric\"]," : "")
+                + "[\"versions:" + Installer.Game + "\"]]";
+            string url = "https://api.modrinth.com/v2/search?limit=" + PageSize + "&offset=" + page * PageSize + "&index=" + sort
                 + "&query=" + Uri.EscapeDataString(text) + "&facets=" + Uri.EscapeDataString(facets);
             var root = Json().Deserialize<Dictionary<string, object>>(await Installer.Http.GetStringAsync(url));
-            var hits = new List<ModHit>();
+            var result = new ModPage { Total = Math.Min(MaxResults, Convert.ToInt32(root["total_hits"])) };
             foreach (Dictionary<string, object> hit in (IEnumerable)root["hits"])
             {
-                hits.Add(new ModHit
+                result.Hits.Add(new ModHit
                 {
                     ProjectId = Text(hit, "project_id"),
                     Title = Text(hit, "title"),
@@ -251,7 +530,7 @@ namespace NxLauncher
                     Downloads = Convert.ToInt64(hit["downloads"])
                 });
             }
-            return hits;
+            return result;
         }
 
         public static async Task<Bitmap> LoadIcon(string url)
@@ -262,7 +541,8 @@ namespace NxLauncher
             }
             try
             {
-                return Scale(await Installer.Http.GetByteArrayAsync(url));
+                byte[] data = await Installer.Http.GetByteArrayAsync(url);
+                return await Task.Run(() => Scale(data));
             }
             catch (Exception)
             {
@@ -270,24 +550,45 @@ namespace NxLauncher
             }
         }
 
-        /// <summary>Installiert eine Mod und alles, was sie braucht.</summary>
-        public async Task Install(string projectId)
+        /// <summary>Installiert etwas und alles, was es braucht. false heißt: wird erst beim nächsten Start fertig.</summary>
+        public async Task<bool> Install(string projectId)
         {
-            await Install(projectId, new HashSet<string> { FabricApiProject });
+            if (kind == ContentKind.Mod)
+            {
+                return await Install(projectId, new HashSet<string> { FabricApiProject });
+            }
+            Installer.ModFile file = await Installer.FindFile(projectId, false);
+            byte[] data = await Installer.Download(file);
+            StorePack(data, file.Name);
+            Remember(projectId, file.Name);
+            if (kind == ContentKind.Shader)
+            {
+                // Ohne Iris kann Minecraft keine Shader anzeigen.
+                var mods = new ModManager(gameDir);
+                return mods.InstalledProjects().Contains(IrisProject) || await mods.Install(IrisProject);
+            }
+            return true;
         }
 
-        private async Task Install(string projectId, HashSet<string> done)
+        private async Task<bool> Install(string projectId, HashSet<string> done)
         {
             if (!done.Add(projectId))
             {
-                return;
+                return true;
             }
             Installer.ModFile file = await Installer.FindMod(projectId);
+            bool ready = true;
+            HashSet<string> present = InstalledProjects();
             foreach (string needed in file.Needs)
             {
-                await Install(needed, done);
+                if (!present.Contains(needed))
+                {
+                    ready &= await Install(needed, done);
+                }
             }
-            Store(await Installer.Download(file), file.Name);
+            ready &= Store(await Installer.Download(file), file.Name);
+            Remember(projectId, file.Name);
+            return ready;
         }
     }
 }

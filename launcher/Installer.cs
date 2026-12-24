@@ -155,11 +155,17 @@ namespace NxLauncher
             public List<string> Needs;
         }
 
-        /// <summary>Sucht die neueste fertige Version für dieses Minecraft.</summary>
-        public static async Task<ModFile> FindMod(string slug)
+        /// <summary>Sucht die neueste fertige Fabric-Version für dieses Minecraft.</summary>
+        public static Task<ModFile> FindMod(string slug)
+        {
+            return FindFile(slug, true);
+        }
+
+        /// <summary>Wie FindMod, mit fabric = false auch für Ressourcenpakete und Shader.</summary>
+        public static async Task<ModFile> FindFile(string slug, bool fabric)
         {
             string query = "https://api.modrinth.com/v2/project/" + slug + "/version?game_versions="
-                + Uri.EscapeDataString("[\"" + Game + "\"]") + "&loaders=" + Uri.EscapeDataString("[\"fabric\"]");
+                + Uri.EscapeDataString("[\"" + Game + "\"]") + (fabric ? "&loaders=" + Uri.EscapeDataString("[\"fabric\"]") : "");
             var versions = Json.Deserialize<List<Dictionary<string, object>>>(await Http.GetStringAsync(query));
             var version = versions.FirstOrDefault(v => (string)v["version_type"] == "release") ?? versions.FirstOrDefault();
             if (version == null)

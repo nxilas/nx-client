@@ -22,7 +22,7 @@ namespace NxLauncher
                         .Prepare(Path.Combine(args[1], "minecraft"), Path.Combine(args[1], "nx"), 4, s => { })
                         .GetAwaiter().GetResult();
                     var manager = new ModManager(new Prism(Path.Combine(args[1], "prism")).GameDir);
-                    if (ModManager.Search("sodium").GetAwaiter().GetResult().Count == 0)
+                    if (ModManager.Search(ContentKind.Mod, "sodium", "relevance", 0).GetAwaiter().GetResult().Hits.Count == 0)
                     {
                         throw new InvalidOperationException("Die Mod-Suche findet nichts.");
                     }
@@ -34,6 +34,25 @@ namespace NxLauncher
                     }
                     manager.SetEnabled(sodium, false);
                     manager.SetEnabled(sodium, true);
+                    // Ressourcenpakete und Shader: Suche, zweite Seite und eine Installation.
+                    foreach (ContentKind kind in new[] { ContentKind.Pack, ContentKind.Shader })
+                    {
+                        if (ModManager.Search(kind, "", "downloads", 0).GetAwaiter().GetResult().Hits.Count == 0)
+                        {
+                            throw new InvalidOperationException("Die Suche findet nichts: " + kind);
+                        }
+                    }
+                    if (ModManager.Search(ContentKind.Mod, "", "downloads", 5).GetAwaiter().GetResult().Hits.Count == 0)
+                    {
+                        throw new InvalidOperationException("Das Blättern in der Suche geht nicht.");
+                    }
+                    var packs = new ModManager(new Prism(Path.Combine(args[1], "prism")).GameDir, ContentKind.Pack);
+                    packs.Install(ModManager.Search(ContentKind.Pack, "", "downloads", 0).GetAwaiter().GetResult().Hits[0].ProjectId)
+                        .GetAwaiter().GetResult();
+                    if (packs.List().Count != 1)
+                    {
+                        throw new InvalidOperationException("Das Test-Ressourcenpaket wurde nicht installiert.");
+                    }
                     // Eigenes Cape und Skin-Prüfung mit einem eingebauten Bild ausprobieren.
                     byte[] skin = Images.BuiltIn("skins")[0].Data;
                     Images.CheckSkin(skin);

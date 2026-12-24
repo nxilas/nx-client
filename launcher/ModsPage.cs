@@ -22,7 +22,7 @@ namespace NxLauncher
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            using (var back = new SolidBrush(On ? Theme.Accent : Color.FromArgb(70, 62, 84)))
+            using (var back = new SolidBrush(On ? Theme.Accent : Color.FromArgb(84, 80, 91)))
             using (var knob = new SolidBrush(Theme.Light))
             {
                 e.Graphics.FillRectangle(back, 0, 0, Width, Height);
@@ -31,16 +31,45 @@ namespace NxLauncher
         }
     }
 
-    /// <summary>Mods suchen, installieren, ein- und ausschalten und löschen.</summary>
+    /// <summary>Liste, die beim Scrollen nicht flackert.</summary>
+    internal sealed class SmoothList : FlowLayoutPanel
+    {
+        public SmoothList()
+        {
+            DoubleBuffered = true;
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                // WS_EX_COMPOSITED: Windows zeichnet erst alles fertig und zeigt es dann.
+                CreateParams values = base.CreateParams;
+                values.ExStyle |= 0x02000000;
+                return values;
+            }
+        }
+    }
+
+    /// <summary>Mods, Ressourcenpakete und Shader suchen, installieren, ein- und ausschalten und löschen.</summary>
     internal sealed class ModsPage : Panel
     {
+        private static readonly string[] Sorts = { "relevance", "downloads", "newest", "updated" };
+
         private readonly Func<string> gameDir;
         private readonly Action<string> status;
+        private readonly Button[] kinds = new Button[3];
         private readonly Button installedTab;
         private readonly Button addTab;
         private readonly TextBox search;
-        private readonly FlowLayoutPanel list;
+        private readonly ComboBox sort;
+        private readonly SmoothList list;
+        private readonly Button previous;
+        private readonly Button next;
+        private readonly Label pageText;
+        private ContentKind kind = ContentKind.Mod;
         private bool adding;
+        private int page;
         private int request;
 
         public ModsPage(Func<string> gameDir, Action<string> status)
@@ -49,53 +78,110 @@ namespace NxLauncher
             this.status = status;
             BackColor = Theme.Back;
 
-            installedTab = Theme.Button(L.T("Meine Mods", "My mods"), Theme.DarkAccent, 24, 20, 130, 36);
-            installedTab.Click += async (s, e) => await ShowInstalled();
-            Controls.Add(installedTab);
-            addTab = Theme.Button(L.T("+ Mods hinzufügen", "+ Add mods"), Theme.Row, 160, 20, 170, 36);
-            addTab.Click += async (s, e) => await ShowSearch();
-            Controls.Add(addTab);
-            Button import = Theme.Button(L.T("Datei wählen", "Choose file"), Theme.Row, 556, 20, 120, 36);
+            string[] names = { "Mods", L.T("Ressourcenpakete", "Resource packs"), "Shader" };
+            int[] widths = { 90, 160, 90 };
+            int x = 24;
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                var value = (ContentKind)i;
+                kinds[i] = Theme.Button(names[i], Theme.Row, x, 16, widths[i], 34);
+                kinds[i].Click += async (s, e) =>
+                {
+                    kind = value;
+                    page = 0;
+                    await Reload();
+                };
+                Controls.Add(kinds[i]);
+                x += widths[i] + 6;
+            }
+            Button import = Theme.Button(L.T("Datei wählen", "Choose file"), Theme.Row, 556, 16, 120, 34);
             import.Click += async (s, e) => await Import();
             Controls.Add(import);
-            Button open = Theme.Button(L.T("Ordner", "Folder"), Theme.Row, 682, 20, 122, 36);
+            Button open = Theme.Button(L.T("Ordner", "Folder"), Theme.Row, 682, 16, 122, 34);
             open.Click += (s, e) =>
             {
-                string path = Path.Combine(gameDir(), "mods");
+                string path = ModManager.Folder(gameDir(), kind);
                 Directory.CreateDirectory(path);
                 System.Diagnostics.Process.Start("explorer.exe", "\"" + path + "\"");
             };
             Controls.Add(open);
 
+            installedTab = Theme.Button(L.T("Installiert", "Installed"), Theme.DarkAccent, 24, 60, 100, 32);
+            installedTab.Click += async (s, e) => await ShowInstalled();
+            Controls.Add(installedTab);
+            addTab = Theme.Button(L.T("Entdecken", "Discover"), Theme.Row, 130, 60, 104, 32);
+            addTab.Click += async (s, e) =>
+            {
+                page = 0;
+                await ShowSearch();
+            };
+            Controls.Add(addTab);
+
             search = new TextBox
             {
                 BackColor = Theme.Row, ForeColor = Theme.Light, BorderStyle = BorderStyle.FixedSingle,
-                Bounds = new Rectangle(24, 68, 650, 30), Font = new Font("Segoe UI", 12F), MaxLength = 80
+                Bounds = new Rectangle(244, 61, 280, 30), Font = new Font("Segoe UI", 12F), MaxLength = 80
             };
             search.KeyDown += async (s, e) =>
             {
                 if (e.KeyCode == Keys.Enter)
                 {
                     e.SuppressKeyPress = true;
+                    page = 0;
                     await Reload();
                 }
             };
             Controls.Add(search);
-            Button go = Theme.Button(L.T("Suchen", "Search"), Theme.Accent, 682, 67, 122, 32);
-            go.Click += async (s, e) => await Reload();
+            sort = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Row, ForeColor = Theme.Light,
+                Bounds = new Rectangle(532, 62, 144, 30), Font = new Font("Segoe UI", 10F)
+            };
+            sort.Items.AddRange(new object[]
+            {
+                L.T("Passend", "Best match"), L.T("Beliebt", "Popular"), L.T("Neu", "New"), L.T("Aktualisiert", "Updated")
+            });
+            sort.SelectedIndex = 1;
+            sort.SelectedIndexChanged += async (s, e) =>
+            {
+                page = 0;
+                await ShowSearch();
+            };
+            Controls.Add(sort);
+            Button go = Theme.Button(L.T("Suchen", "Search"), Theme.Accent, 682, 60, 122, 32);
+            go.Click += async (s, e) =>
+            {
+                page = 0;
+                await Reload();
+            };
             Controls.Add(go);
 
-            list = new FlowLayoutPanel
-            {
-                AutoScroll = true, BackColor = Theme.Back, Bounds = new Rectangle(20, 108, 806, 388)
-            };
+            list = new SmoothList { AutoScroll = true, BackColor = Theme.Back, Bounds = new Rectangle(20, 102, 806, 350) };
             Theme.DarkScroll(list);
             Controls.Add(list);
+
+            previous = Theme.Button(L.T("Zurück", "Back"), Theme.Row, 24, 460, 110, 32);
+            previous.Click += async (s, e) =>
+            {
+                page--;
+                await ShowSearch();
+            };
+            Controls.Add(previous);
+            next = Theme.Button(L.T("Weiter", "Next"), Theme.Row, 694, 460, 110, 32);
+            next.Click += async (s, e) =>
+            {
+                page++;
+                await ShowSearch();
+            };
+            Controls.Add(next);
+            pageText = Theme.Text("", Theme.Muted, 10F, false, 140, 460, 548, 32);
+            pageText.TextAlign = ContentAlignment.MiddleCenter;
+            Controls.Add(pageText);
         }
 
         private ModManager Manager()
         {
-            return new ModManager(gameDir());
+            return new ModManager(gameDir(), kind);
         }
 
         public Task Reload()
@@ -105,8 +191,16 @@ namespace NxLauncher
 
         private void Clear(string message)
         {
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                kinds[i].BackColor = i == (int)kind ? Theme.DarkAccent : Theme.Row;
+            }
             installedTab.BackColor = adding ? Theme.Row : Theme.DarkAccent;
             addTab.BackColor = adding ? Theme.DarkAccent : Theme.Row;
+            sort.Visible = adding;
+            previous.Visible = adding && page > 0;
+            next.Visible = false;
+            pageText.Text = "";
             foreach (Control old in list.Controls.Cast<Control>().ToList())
             {
                 list.Controls.Remove(old);
@@ -122,7 +216,7 @@ namespace NxLauncher
         {
             adding = false;
             int id = ++request;
-            Clear(L.T("Mods werden gelesen ...", "Reading mods ..."));
+            Clear(L.T("Wird gelesen ...", "Reading ..."));
             ModManager manager = Manager();
             List<ModInfo> mods;
             try
@@ -140,8 +234,8 @@ namespace NxLauncher
             }
             string text = search.Text.Trim();
             mods = mods.Where(m => m.Name.IndexOf(text, StringComparison.CurrentCultureIgnoreCase) >= 0).ToList();
-            Clear(mods.Count > 0 ? null : text != "" ? L.T("Keine deiner Mods passt zu \"", "None of your mods match \"") + text + "\"."
-                : L.T("Noch keine Mods. Klicke auf SPIELEN oder auf \"+ Mods hinzufügen\".", "No mods yet. Click PLAY or \"+ Add mods\"."));
+            Clear(mods.Count > 0 ? null : text != "" ? L.T("Nichts davon passt zu \"", "None of these match \"") + text + "\"."
+                : L.T("Hier ist noch nichts. Klicke auf \"Entdecken\".", "Nothing here yet. Click \"Discover\"."));
             list.Controls.AddRange(mods.Select(m => (Control)InstalledRow(manager, m)).ToArray());
         }
 
@@ -149,11 +243,14 @@ namespace NxLauncher
         {
             adding = true;
             int id = ++request;
-            Clear(L.T("Mods werden gesucht ...", "Searching mods ..."));
-            List<ModHit> hits;
+            Clear(L.T("Wird gesucht ...", "Searching ..."));
+            ModManager manager = Manager();
+            ModPage result;
+            HashSet<string> present;
             try
             {
-                hits = await ModManager.Search(search.Text.Trim());
+                present = manager.InstalledProjects();
+                result = await ModManager.Search(kind, search.Text.Trim(), Sorts[sort.SelectedIndex], page);
             }
             catch (Exception ex)
             {
@@ -168,8 +265,12 @@ namespace NxLauncher
             {
                 return;
             }
-            Clear(hits.Count == 0 ? L.T("Nichts gefunden für Minecraft ", "Nothing found for Minecraft ") + Installer.Game + "." : null);
-            list.Controls.AddRange(hits.Select(h => (Control)HitRow(h)).ToArray());
+            Clear(result.Hits.Count == 0 ? L.T("Nichts gefunden für Minecraft ", "Nothing found for Minecraft ") + Installer.Game + "." : null);
+            list.Controls.AddRange(result.Hits.Select(h => (Control)HitRow(manager, h, present.Contains(h.ProjectId))).ToArray());
+            int pages = Math.Max(1, (result.Total + ModManager.PageSize - 1) / ModManager.PageSize);
+            next.Visible = page + 1 < pages;
+            pageText.Text = L.T("Seite ", "Page ") + (page + 1) + L.T(" von ", " of ") + pages + "   (" + result.Total.ToString("N0")
+                + L.T(" gefunden)", " found)");
         }
 
         private static Panel Row(string title, string info, Bitmap icon, out PictureBox picture)
@@ -212,7 +313,7 @@ namespace NxLauncher
                 return row;
             }
 
-            var toggle = new Switch { On = mod.Enabled, Location = new Point(292, 24) };
+            var toggle = new Switch { On = mod.Enabled, Location = new Point(292, 24), Visible = mod.CanToggle };
             toggle.Click += (s, e) => Try(() =>
             {
                 manager.SetEnabled(mod, !mod.Enabled);
@@ -238,12 +339,14 @@ namespace NxLauncher
             return row;
         }
 
-        private Panel HitRow(ModHit hit)
+        private Panel HitRow(ModManager manager, ModHit hit, bool present)
         {
             PictureBox picture;
             Panel row = Row(hit.Title, hit.Description, null, out picture);
             LoadPicture(hit.IconUrl, picture);
-            Button install = Theme.Button(L.T("Installieren", "Install"), Theme.Accent, 280, 18, 94, 32);
+            Button install = Theme.Button(present ? L.T("Installiert", "Installed") : L.T("Installieren", "Install"),
+                present ? Theme.DarkAccent : Theme.Accent, 280, 18, 94, 32);
+            install.Enabled = !present;
             install.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             install.Click += async (s, e) =>
             {
@@ -252,10 +355,11 @@ namespace NxLauncher
                 status(hit.Title + L.T(" wird installiert ...", " is being installed ..."));
                 try
                 {
-                    await Manager().Install(hit.ProjectId);
-                    install.Text = L.T("Fertig", "Done");
+                    bool ready = await manager.Install(hit.ProjectId);
+                    install.Text = L.T("Installiert", "Installed");
                     install.BackColor = Theme.DarkAccent;
-                    status(hit.Title + L.T(" ist installiert. Gilt ab dem nächsten Start.", " is installed. Applies from the next start."));
+                    status(hit.Title + (ready ? L.T(" ist installiert. Gilt ab dem nächsten Start.", " is installed. Applies from the next start.")
+                        : L.T(" wird fertig installiert, wenn du das Spiel neu startest.", " will be finished when you restart the game.")));
                 }
                 catch (Exception ex)
                 {
@@ -279,9 +383,12 @@ namespace NxLauncher
 
         private async Task Import()
         {
+            ModManager manager = Manager();
+            bool mods = kind == ContentKind.Mod;
             using (var dialog = new OpenFileDialog
             {
-                Title = L.T("Mods auswählen", "Choose mods"), Filter = "Fabric-Mods (*.jar)|*.jar", Multiselect = true
+                Title = L.T("Dateien auswählen", "Choose files"),
+                Filter = mods ? "Fabric-Mods (*.jar)|*.jar" : "ZIP (*.zip)|*.zip", Multiselect = true
             })
             {
                 if (dialog.ShowDialog(FindForm()) != DialogResult.OK)
@@ -289,16 +396,18 @@ namespace NxLauncher
                     return;
                 }
                 string[] files = dialog.FileNames;
+                bool ready = true;
                 bool ok = Try(() =>
                 {
                     foreach (string file in files)
                     {
-                        Manager().Import(file);
+                        ready &= manager.Import(file);
                     }
                 });
                 if (ok)
                 {
-                    status(files.Length == 1 ? L.T("Die Mod wurde hinzugefügt.", "The mod was added.") : files.Length + L.T(" Mods wurden hinzugefügt.", " mods were added."));
+                    status(ready ? L.T("Hinzugefügt. Gilt ab dem nächsten Start.", "Added. Applies from the next start.")
+                        : L.T("Wird fertig hinzugefügt, wenn du das Spiel neu startest.", "Will be finished when you restart the game."));
                 }
             }
             search.Text = "";
@@ -308,7 +417,7 @@ namespace NxLauncher
         private static string Explain(Exception ex)
         {
             return ex is IOException || ex is UnauthorizedAccessException
-                ? L.T("Die Datei ist gesperrt. Schließe Minecraft und versuche es noch einmal.", "The file is locked. Close Minecraft and try again.")
+                ? L.T("Minecraft benutzt die Datei gerade. Schließe das Spiel und versuche es noch einmal.", "The file is locked. Close Minecraft and try again.")
                 : L.T("Fehler: ", "Error: ") + ex.Message;
         }
 

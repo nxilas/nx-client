@@ -15,6 +15,9 @@ namespace NxLauncher
         public int Online;
         public int Max;
         public long Ping;
+
+        /// <summary>Logo als PNG oder null.</summary>
+        public byte[] Icon;
     }
 
     /// <summary>Fragt Spielerzahl und Ping ab, so wie die Serverliste im Spiel.</summary>
@@ -106,12 +109,33 @@ namespace NxLauncher
                 var json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
                 var root = json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(data));
                 var players = (Dictionary<string, object>)root["players"];
+                object icon;
+                root.TryGetValue("favicon", out icon);
                 return new ServerStatus
                 {
                     Online = Convert.ToInt32(players["online"]),
                     Max = Convert.ToInt32(players["max"]),
-                    Ping = ping
+                    Ping = ping,
+                    Icon = ReadIcon(icon as string)
                 };
+            }
+        }
+
+        /// <summary>Das Logo steht als "data:image/png;base64,..." in der Antwort.</summary>
+        private static byte[] ReadIcon(string text)
+        {
+            const string start = "data:image/png;base64,";
+            if (text == null || !text.StartsWith(start, StringComparison.Ordinal))
+            {
+                return null;
+            }
+            try
+            {
+                return Convert.FromBase64String(text.Substring(start.Length).Replace("\n", ""));
+            }
+            catch (FormatException)
+            {
+                return null;
             }
         }
 

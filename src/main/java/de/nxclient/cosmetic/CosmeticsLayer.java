@@ -73,8 +73,9 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
         boolean[][] filled = WingAtlas.pixels(id);
         boolean stiff = "tech".equals(Look.shape(id));
         float speed = Math.min(1.0F, state.walkAnimationSpeed);
-        float beat = state.ageInTicks * (0.11F + 0.16F * speed);
-        float power = (stiff ? 4.0F : 9.0F) + (stiff ? 4.0F : 13.0F) * speed;
+        // Das Tempo darf nicht mit der Zeit multipliziert werden, sonst springt der Schlag bei jeder Bewegung.
+        float beat = state.ageInTicks * 0.11F + state.walkAnimationPos * 0.22F;
+        float power = (stiff ? 4.0F : 9.0F) + (stiff ? 3.0F : 7.0F) * speed;
         float base = (float) Math.toRadians(24.0F + Math.sin(beat) * power);
         // Die Spitze schwingt etwas später als die Wurzel, dadurch biegt sich der Flügel.
         float bend = (float) Math.toRadians((stiff ? 0.0F : 16.0F) + Math.sin(beat - 0.9F) * power * 0.9F);
