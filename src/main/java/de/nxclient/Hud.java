@@ -5,8 +5,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -19,8 +21,6 @@ public final class Hud {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND
     };
     private static final int KEY = 20;
-    /** Die rote 0 erscheint nur, wenn man vorher Totems hatte. */
-    private static boolean hadTotem;
 
     /** Eine Textzeile mit Farbe und (bei Rüstung) einem Gegenstand davor. */
     private record Line(ItemStack item, String text, int color) {
@@ -36,9 +36,6 @@ public final class Hud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             return;
-        }
-        if (mc.player.isDeadOrDying()) {
-            hadTotem = false;
         }
         if (mc.options.hideGui || mc.screen instanceof HudEditorScreen
                 || mc.getDebugOverlay().showDebugScreen()) {
@@ -95,16 +92,22 @@ public final class Hud {
         Minecraft mc = Minecraft.getInstance();
         int count = preview ? 3 : 0;
         if (mc.player != null) {
-            count = mc.player.getInventory().countItem(Items.TOTEM_OF_UNDYING);
-            hadTotem |= count > 0;
-        }
-        if (count == 0 && !hadTotem && !preview) {
-            return null;
+            count = 0;
+            Inventory inventory = mc.player.getInventory();
+            // Zählt auch die zweite Hand und Server-Gegenstände, die wie ein Totem wirken.
+            for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                ItemStack stack = inventory.getItem(slot);
+                if (stack.is(Items.TOTEM_OF_UNDYING) || stack.has(DataComponents.DEATH_PROTECTION)) {
+                    count += stack.getCount();
+                }
+            }
         }
         String text = String.valueOf(count);
-        Box box = place(g, Module.TOTEMS, 22 + Ui.font().width(text), 16);
-        g.renderItem(new ItemStack(Items.TOTEM_OF_UNDYING), box.x(), box.y());
-        g.drawString(Ui.font(), text, box.x() + 18, box.y() + 5, count <= 1 ? 0xFFFF5C5C : Ui.TEXT, true);
+        Box box = place(g, Module.TOTEMS, 28 + Ui.font().width(text), 20);
+        g.fill(box.x(), box.y(), box.x() + box.w(), box.y() + box.h(), Ui.HUD_BG);
+        g.fill(box.x(), box.y(), box.x() + 2, box.y() + box.h(), count <= 1 ? 0xFFFF5C5C : Ui.ACCENT);
+        g.renderItem(new ItemStack(Items.TOTEM_OF_UNDYING), box.x() + 4, box.y() + 2);
+        g.drawString(Ui.font(), text, box.x() + 23, box.y() + 6, count <= 1 ? 0xFFFF5C5C : Ui.TEXT, true);
         return box;
     }
 
