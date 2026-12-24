@@ -99,6 +99,21 @@ public final class Hud {
         return box;
     }
 
+    private static boolean totemLogged;
+
+    /** Manche Server nehmen einen anderen Gegenstand, der nur wie ein Totem aussieht oder heißt. */
+    private static boolean isTotem(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        if (stack.is(Items.TOTEM_OF_UNDYING) || stack.has(DataComponents.DEATH_PROTECTION)) {
+            return true;
+        }
+        var model = stack.get(DataComponents.ITEM_MODEL);
+        return model != null && model.getPath().contains("totem")
+                || stack.getHoverName().getString().toLowerCase(java.util.Locale.ROOT).contains("totem");
+    }
+
     /** Totem-Bild mit Zahl. Beim letzten Totem wird die Zahl rot. */
     private static Box totems(GuiGraphics g, boolean preview) {
         Minecraft mc = Minecraft.getInstance();
@@ -109,9 +124,22 @@ public final class Hud {
             // Zählt auch die zweite Hand und Server-Gegenstände, die wie ein Totem wirken.
             for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
                 ItemStack stack = inventory.getItem(slot);
-                if (stack.is(Items.TOTEM_OF_UNDYING) || stack.has(DataComponents.DEATH_PROTECTION)) {
+                if (isTotem(stack)) {
                     count += stack.getCount();
                 }
+            }
+            if (count == 0 && !totemLogged && mc.player.tickCount > 200 && !inventory.isEmpty()) {
+                // Hilft bei der Fehlersuche: Was liegt wirklich im Inventar?
+                totemLogged = true;
+                StringBuilder items = new StringBuilder();
+                for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                    ItemStack stack = inventory.getItem(slot);
+                    if (!stack.isEmpty()) {
+                        items.append(slot).append('=').append(stack.getItem()).append('/')
+                                .append(stack.get(DataComponents.ITEM_MODEL)).append(' ');
+                    }
+                }
+                NxClient.LOGGER.info("Totem-Zähler ist 0. Inventar: {}", items);
             }
         }
         Module m = Module.TOTEMS;
