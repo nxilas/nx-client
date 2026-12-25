@@ -6,7 +6,9 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
@@ -157,7 +159,7 @@ public final class Hud {
         return box;
     }
 
-    /** Lied und Künstler mit kleinen hüpfenden Balken. Ohne Musik steht da nichts. */
+    /** Bild, Lied und Künstler. Ohne Bild hüpfen dort kleine Balken. Ohne Musik steht da nichts. */
     private static Box music(GuiGraphics g, boolean preview) {
         Music.Song song = Music.song();
         if (!preview && Music.inWorld()) {
@@ -167,26 +169,30 @@ public final class Hud {
             if (!preview) {
                 return null;
             }
-            song = new Music.Song(Lang.t("Dein Lied", "Your song"), Lang.t("Künstler", "Artist"));
+            song = new Music.Song(Lang.t("Dein Lied", "Your song"), Lang.t("Künstler", "Artist"), 0);
         }
         Font font = Ui.font();
         String title = Music.fit(font, song.title(), 140);
         String artist = Music.fit(font, song.artist(), 140);
-        boolean two = !artist.isEmpty();
-        Box box = place(g, Module.MUSIC, Math.max(font.width(title), font.width(artist)) + 28, two ? 25 : 15);
+        Box box = place(g, Module.MUSIC, Math.max(font.width(title), font.width(artist)) + 44, 34);
         int x = box.x();
         int y = box.y();
         g.fill(x, y, x + box.w(), y + box.h(), Ui.HUD_BG);
         g.fill(x, y, x + 2, y + box.h(), Ui.ACCENT);
-        double time = System.currentTimeMillis() % 1_000_000 / 1000.0;
-        int bottom = y + box.h() / 2 + 5;
-        for (int i = 0; i < 4; i++) {
-            int bar = 2 + (int) Math.round(4 + 4 * Math.sin(time * (5 + i * 1.3) + i * 2));
-            g.fill(x + 6 + i * 4, bottom - bar, x + 9 + i * 4, bottom, Ui.ACCENT);
+        Identifier cover = Music.cover();
+        if (cover != null) {
+            g.blit(RenderPipelines.GUI_TEXTURED, cover, x + 5, y + 3, 0, 0, 28, 28, 64, 64, 64, 64);
+        } else {
+            g.fill(x + 5, y + 3, x + 33, y + 31, 0xFF24222A);
+            double time = System.currentTimeMillis() % 1_000_000 / 1000.0;
+            for (int i = 0; i < 4; i++) {
+                int bar = 4 + (int) Math.round(6 + 6 * Math.sin(time * (5 + i * 1.3) + i * 2));
+                g.fill(x + 9 + i * 5, y + 26 - bar, x + 13 + i * 5, y + 26, Ui.ACCENT);
+            }
         }
-        g.drawString(font, title, x + 24, y + 4, Ui.TEXT, true);
-        if (two) {
-            g.drawString(font, artist, x + 24, y + 14, Ui.MUTED, true);
+        g.drawString(font, title, x + 38, artist.isEmpty() ? y + 13 : y + 7, Ui.TEXT, true);
+        if (!artist.isEmpty()) {
+            g.drawString(font, artist, x + 38, y + 19, Ui.MUTED, true);
         }
         return box;
     }
