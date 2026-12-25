@@ -1,5 +1,6 @@
 package de.nxclient;
 
+import de.nxclient.builder.AutoBuilder;
 import de.nxclient.cosmetic.Cosmetics;
 import de.nxclient.cosmetic.CosmeticsLayer;
 import de.nxclient.cosmetic.Dances;
@@ -52,6 +53,7 @@ public class NxClient implements ClientModInitializer {
         });
         MaceThroughWeb.register();
         ShulkerTooltip.register();
+        AutoBuilder.register();
         LOGGER.info("Nx Client geladen");
     }
 

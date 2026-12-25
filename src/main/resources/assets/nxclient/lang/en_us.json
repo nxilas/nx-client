@@ -2,5 +2,6 @@
   "key.category.nxclient.main": "Nx Client",
   "key.nxclient.menu": "Open menu",
   "key.nxclient.zoom": "Zoom (hold)",
-  "key.nxclient.dance": "Dances"
+  "key.nxclient.dance": "Dances",
+  "key.nxclient.build": "Auto builder"
 }

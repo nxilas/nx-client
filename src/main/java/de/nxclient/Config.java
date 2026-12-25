@@ -1,5 +1,6 @@
 package de.nxclient;
 
+import de.nxclient.builder.AutoBuilder;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
@@ -37,6 +38,12 @@ public final class Config {
             if (root.has("musicPlace")) {
                 Music.place = Math.floorMod(root.get("musicPlace").getAsInt(), 3);
             }
+            if (root.has("buildSpeed")) {
+                AutoBuilder.speed = Math.floorMod(root.get("buildSpeed").getAsInt(), 4);
+            }
+            if (root.has("buildClear")) {
+                AutoBuilder.clear = root.get("buildClear").getAsBoolean();
+            }
             int version = root.has("version") ? root.get("version").getAsInt() : 1;
             if (version < 3 && Module.ARMOR.x == 0.99 && Module.ARMOR.y == 0.95) {
                 // Unten rechts steht jetzt die Musik.
@@ -57,6 +64,8 @@ public final class Config {
         JsonObject root = new JsonObject();
         root.addProperty("version", 3);
         root.addProperty("musicPlace", Music.place);
+        root.addProperty("buildSpeed", AutoBuilder.speed);
+        root.addProperty("buildClear", AutoBuilder.clear);
         for (Module m : Module.values()) {
             JsonObject o = new JsonObject();
             o.addProperty("enabled", m.enabled);
