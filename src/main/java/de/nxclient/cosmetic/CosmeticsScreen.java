@@ -37,6 +37,7 @@ public class CosmeticsScreen extends Screen {
     private static String search = "";
     private final Screen parent;
     private String message = "";
+    private EditBox searchBox;
     private double scroll;
     private double scrollTarget;
     /** Drehung der Figur in Grad, 0 = von vorne. */
@@ -243,7 +244,9 @@ public class CosmeticsScreen extends Screen {
     @Override
     protected void init() {
         int boxW = Math.min(120, listW() - 20);
-        EditBox box = new EditBox(this.font, listX(), top() + 5, boxW, 16, Component.literal("Suche"));
+        EditBox box = new EditBox(this.font, listX() + 7, top() + 9, boxW - 14, 12, Component.literal("Suche"));
+        box.setBordered(false);
+        this.searchBox = box;
         box.setHint(Component.literal(Lang.t("Suchen...", "Search...")));
         box.setValue(search);
         box.setResponder(text -> {
@@ -257,11 +260,10 @@ public class CosmeticsScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        if (Minecraft.getInstance().level == null) {
-            g.fillGradient(0, 0, this.width, this.height, Ui.BG_TOP, Ui.BG_BOTTOM);
-        } else {
-            g.fill(0, 0, this.width, this.height, 0x90000000);
+        if (Minecraft.getInstance().level != null) {
+            this.renderBlurredBackground(g);
         }
+        Ui.backdrop(g, this.width, this.height);
     }
 
     @Override
@@ -277,28 +279,27 @@ public class CosmeticsScreen extends Screen {
         int y = top();
         int right = x + w();
         int bottom = y + h();
-        g.fill(x, y, right, bottom, 0xFF1E1C22);
-        g.fill(x, y, right, y + 1, Ui.ACCENT);
+        Ui.panel(g, x, y, w(), h());
         g.fill(x, y + BAR, right, y + BAR + 1, LINE);
         g.fill(x + SIDE, y + BAR, x + SIDE + 1, bottom, LINE);
-        g.fill(previewX() - 1, y + BAR, previewX(), bottom, LINE);
         g.drawString(this.font, "NX", x + 9, y + 9, Ui.ACCENT, true);
         g.drawString(this.font, Lang.t("Kosmetik", "Cosmetics"), x + 24, y + 9, Ui.TEXT, true);
         String free = Lang.t("Alles gratis", "All free");
         g.drawString(this.font, free, right - 8 - this.font.width(free), y + 9, Ui.MUTED, true);
 
+        Ui.card(g, listX(), top() + 5, this.searchBox.getWidth() + 14, 16, 6, this.searchBox.isFocused() ? Ui.ACCENT : LINE, 0xFF0C0912);
         sidebar(g, mouseX, mouseY);
         tiles(g, mouseX, mouseY);
         preview(g, mouseX, mouseY);
         super.render(g, mouseX, mouseY, delta);
         if (!this.message.isEmpty()) {
             int mw = this.font.width(this.message) + 12;
-            g.fill(this.width / 2 - mw / 2, bottom - 22, this.width / 2 + mw / 2, bottom - 6, Ui.ACCENT_DARK);
+            Ui.round(g, this.width / 2 - mw / 2, bottom - 22, mw, 16, 7, Ui.ACCENT_DARK);
             Ui.centered(g, this.message, this.width / 2, bottom - 18, Ui.TEXT);
         }
     }
 
-    private static final int LINE = 0xFF34313A;
+    private static final int LINE = Ui.LINE;
 
     private void sidebar(GuiGraphics g, int mouseX, int mouseY) {
         String[] tabs = tabs();
@@ -306,15 +307,12 @@ public class CosmeticsScreen extends Screen {
             int ty = top() + BAR + 6 + i * 22;
             boolean hover = Ui.inside(mouseX, mouseY, left(), ty, SIDE, 20);
             if (i == tab || hover) {
-                g.fill(left() + 4, ty, left() + SIDE - 3, ty + 20, i == tab ? 0xFF3B3841 : 0xFF2A282F);
-            }
-            if (i == tab) {
-                g.fill(left() + 4, ty, left() + 6, ty + 20, Ui.ACCENT);
+                Ui.round(g, left() + 4, ty, SIDE - 8, 20, 6, i == tab ? Ui.ACCENT_DARK : Ui.ROW_HOVER);
             }
             g.drawString(this.font, tabs[i], left() + 11, ty + 6, i == tab ? Ui.TEXT : Ui.MUTED, true);
             String count = String.valueOf(all(i).size());
             g.drawString(this.font, count, left() + SIDE - 7 - this.font.width(count), ty + 6,
-                    i == tab ? Ui.ACCENT : Ui.OFF, true);
+                    i == tab ? Ui.TEXT : Ui.OFF, true);
         }
         for (int i = 0; i < 3; i++) {
             Ui.button(g, sideButton(i), left() + 5, sideY(i), SIDE - 9, 16,
@@ -354,17 +352,15 @@ public class CosmeticsScreen extends Screen {
             String id = items.get(i);
             boolean on = id.equals(current);
             boolean hover = inList && Ui.inside(mouseX, mouseY, tx, ty, tw, TILE_H);
-            g.fill(tx, ty, tx + tw, ty + TILE_H, on ? Ui.ACCENT : hover ? 0xFF8A8492 : 0xFF24222A);
-            g.fill(tx + 1, ty + 1, tx + tw - 1, ty + TILE_H - 1, hover ? 0xFF47434D : 0xFF3B3841);
+            Ui.card(g, tx, ty, tw, TILE_H, 8, on ? Ui.ACCENT : hover ? Ui.MUTED : Ui.LINE, hover ? Ui.ROW_HOVER : Ui.ROW);
             picture(g, tab, id, tx + tw / 2, ty + 34, 1);
-            g.fill(tx + 1, ty + TILE_H - 14, tx + tw - 1, ty + TILE_H - 1, 0xFF2A282F);
             String label = this.font.plainSubstrByWidth(name(id), tw - 6);
             Ui.centered(g, label, tx + tw / 2, ty + TILE_H - 11, on || hover ? Ui.TEXT : 0xFFC9C5CC);
             if (on) {
                 String mark = Lang.t("AN", "ON");
                 int mw = this.font.width(mark) + 6;
-                g.fill(tx + tw - mw - 1, ty + 1, tx + tw - 1, ty + 12, Ui.ACCENT);
-                g.drawString(this.font, mark, tx + tw - mw + 2, ty + 3, Ui.TEXT, true);
+                Ui.round(g, tx + tw - mw - 4, ty + 4, mw, 11, 5, Ui.ACCENT);
+                g.drawString(this.font, mark, tx + tw - mw - 1, ty + 6, Ui.TEXT, true);
             }
         }
         g.disableScissor();
@@ -372,8 +368,7 @@ public class CosmeticsScreen extends Screen {
         if (max > 0) {
             int bar = Math.max(16, listH() * listH() / (listH() + max));
             int by = y0 + (int) ((listH() - bar) * this.scroll / max);
-            g.fill(x0 + listW() - 2, y0, x0 + listW(), y0 + listH(), Ui.ROW);
-            g.fill(x0 + listW() - 2, by, x0 + listW(), by + bar, Ui.ACCENT);
+            Ui.scrollbar(g, x0 + listW() - 2, y0, 3, listH(), by - y0, bar, false);
         }
     }
 
@@ -442,7 +437,7 @@ public class CosmeticsScreen extends Screen {
         int x1 = left() + w();
         int y0 = top() + BAR + 1;
         int y1 = top() + h() - 20;
-        g.fill(x0, y0, x1, top() + h(), 0xFF2F2C35);
+        Ui.round(g, x0, y0 + 4, x1 - x0 - 5, top() + h() - y0 - 9, 8, Ui.ROW);
         int cx = (x0 + x1) / 2;
         int cy = (y0 + y1) / 2 + 6;
         int size = Math.min((y1 - y0) / 3, previewW() * 2 / 5);
@@ -549,6 +544,10 @@ public class CosmeticsScreen extends Screen {
         double mx = event.x();
         double my = event.y();
         this.message = "";
+        if (Ui.inside(mx, my, listX(), top() + 5, this.searchBox.getWidth() + 14, 16)) {
+            this.setFocused(this.searchBox);
+            return true;
+        }
         for (int i = 0; i < tabs().length; i++) {
             if (Ui.inside(mx, my, left(), top() + BAR + 6 + i * 22, SIDE, 20)) {
                 tab = i;

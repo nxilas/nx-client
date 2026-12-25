@@ -87,11 +87,10 @@ public final class Hud {
             height += line.item() == null ? 11 : 17;
         }
         Box box = place(g, m, width + 8, height);
-        g.fill(box.x(), box.y(), box.x() + box.w(), box.y() + box.h(), Ui.HUD_BG);
-        g.fill(box.x(), box.y(), box.x() + 2, box.y() + box.h(), Ui.ACCENT);
+        Ui.round(g, box.x(), box.y(), box.w(), box.h(), 5, Ui.HUD_BG);
         int y = box.y() + 3;
         for (Line line : lines) {
-            int x = box.x() + 5;
+            int x = box.x() + 4;
             if (line.item() == null) {
                 g.drawString(font, line.text(), x, y, line.color(), true);
                 y += 11;
@@ -155,8 +154,7 @@ public final class Hud {
         }
         int x = box.x();
         int y = box.y();
-        g.fill(x, y, x + 24, y + 24, 0xFF24222A);
-        g.fill(x + 1, y + 1, x + 23, y + 23, 0xFF4A4650);
+        Ui.round(g, x, y, 24, 24, 7, Ui.HUD_BG);
         g.renderItem(new ItemStack(Items.TOTEM_OF_UNDYING), x + 4, y + 4);
         Ui.centered(g, String.valueOf(count), x + 12, y + 26, count <= 1 ? 0xFFFF5C5C : Ui.TEXT);
         return box;
@@ -209,8 +207,7 @@ public final class Hud {
         Box box = place(g, Module.MUSIC, Math.max(font.width(title), font.width(artist)) + 44, 34);
         int x = box.x();
         int y = box.y();
-        g.fill(x, y, x + box.w(), y + box.h(), Ui.HUD_BG);
-        g.fill(x, y, x + 2, y + box.h(), Ui.ACCENT);
+        Ui.round(g, x, y, box.w(), box.h(), 7, Ui.HUD_BG);
         Identifier cover = Music.cover();
         if (cover != null) {
             g.blit(RenderPipelines.GUI_TEXTURED, cover, x + 5, y + 3, 0, 0, 28, 28, 64, 64, 64, 64);
@@ -351,7 +348,7 @@ public final class Hud {
     }
 
     private static void key(GuiGraphics g, String name, KeyMapping key, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, key.isDown() ? Ui.ACCENT : Ui.HUD_BG);
+        Ui.round(g, x, y, w, h, 5, key.isDown() ? Ui.ACCENT : Ui.HUD_BG);
         Ui.centered(g, name, x + w / 2, y + (h - 8) / 2, Ui.TEXT);
     }
 }

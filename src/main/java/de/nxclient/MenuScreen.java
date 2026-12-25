@@ -8,7 +8,9 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -31,7 +33,8 @@ public class MenuScreen extends Screen {
     private static final int HEAD = 16;
     /** Breite vom Feld mit dem Schalter. */
     private static final int SWITCH = 34;
-    private static final int LINE = 0xFF332B42;
+    private static final int LINE = Ui.LINE;
+    private static final Identifier LOGO_IMAGE = NxClient.id("textures/gui/logo.png");
     private static final Map<Module, ItemStack> ICONS = new EnumMap<>(Module.class);
 
     /** null = alle Bereiche. */
@@ -44,6 +47,12 @@ public class MenuScreen extends Screen {
     private String search = "";
     private boolean dragging;
     private long lastFrame = System.nanoTime();
+    /** Weiche Bewegungen: Schalter, Zeile unter der Maus, Markierung links und das Aufgehen vom Fenster. */
+    private final Map<Module, Float> switches = new EnumMap<>(Module.class);
+    private final Map<Module, Float> glows = new EnumMap<>(Module.class);
+    private float mark = -1;
+    private float opened;
+    private float seconds;
 
     /** Eine Zeile der Liste: Funktion oder (module = null) Überschrift. y zählt ab dem Anfang der Liste. */
     private record Entry(Module module, Module.Category category, int y) {
@@ -198,7 +207,9 @@ public class MenuScreen extends Screen {
 
     @Override
     protected void init() {
-        this.box = new EditBox(this.font, listX(), top() + 7, hudX() - 6 - listX(), 16, Component.literal("Suche"));
+        this.box = new EditBox(this.font, listX() + 7, top() + 11, hudX() - 20 - listX(), 12, Component.literal("Suche"));
+        // Das runde Feld dahinter wird selbst gezeichnet.
+        this.box.setBordered(false);
         this.box.setHint(Component.literal(Lang.t("Suchen...", "Search...")));
         this.box.setValue(this.search);
         this.box.setResponder(text -> {
@@ -212,36 +223,38 @@ public class MenuScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        if (Minecraft.getInstance().level == null) {
-            g.fillGradient(0, 0, this.width, this.height, Ui.BG_TOP, Ui.BG_BOTTOM);
-        } else {
-            g.fill(0, 0, this.width, this.height, 0x90000000);
+        if (Minecraft.getInstance().level != null) {
+            this.renderBlurredBackground(g);
         }
+        Ui.backdrop(g, this.width, this.height);
     }
 
-    private static void panel(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, LINE);
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF110D18);
+    /** Bewegt einen Wert ein Stück zum Ziel. */
+    private float ease(float value, float goal, float speed) {
+        float next = value + (goal - value) * (1 - (float) Math.exp(-this.seconds * speed));
+        return Math.abs(goal - next) < 0.004F ? goal : next;
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         long now = System.nanoTime();
-        float seconds = Math.min(0.1F, (now - this.lastFrame) / 1.0e9F);
+        this.seconds = Math.min(0.1F, (now - this.lastFrame) / 1.0e9F);
+        this.opened = ease(this.opened, 1, 11);
         this.lastFrame = now;
         List<Entry> entries = entries();
         int max = maxScroll(entries);
         scrollTarget = Math.clamp(scrollTarget, 0.0, (double) max);
-        scroll = Math.clamp(scroll + (scrollTarget - scroll) * Math.min(1.0F, seconds * 16), 0.0, (double) max);
+        scroll = Math.clamp(scroll + (scrollTarget - scroll) * Math.min(1.0F, this.seconds * 16), 0.0, (double) max);
 
+        g.pose().pushMatrix();
+        g.pose().translate(0, (1 - this.opened) * 14);
         sidebar(g, mouseX, mouseY);
 
         int px = panelX();
-        panel(g, px, top(), left() + w() - px, h());
-        g.fill(px, top(), left() + w(), top() + 1, Ui.ACCENT);
+        Ui.panel(g, px, top(), left() + w() - px, h());
+        Ui.card(g, listX(), top() + 7, hudX() - 6 - listX(), 16, 6, this.box.isFocused() ? Ui.ACCENT : LINE, 0xFF0C0912);
         boolean hudHover = Ui.inside(mouseX, mouseY, hudX(), top() + 7, hudW(), 16);
-        g.fill(hudX(), top() + 7, hudX() + hudW(), top() + 23, hudHover ? Ui.TEXT : Ui.ACCENT);
-        g.fill(hudX() + 1, top() + 8, hudX() + hudW() - 1, top() + 22, hudHover ? Ui.ACCENT : Ui.ACCENT_DARK);
+        Ui.round(g, hudX(), top() + 7, hudW(), 16, 6, hudHover ? Ui.mix(Ui.ACCENT, 0xFFFFFFFF, 0.18F) : Ui.ACCENT);
         Ui.centered(g, hudLabel(), hudX() + hudW() / 2, top() + 11, Ui.TEXT);
 
         int lx = listX();
@@ -269,10 +282,10 @@ public class MenuScreen extends Screen {
             int bx = lx + listW() + 4;
             int bar = barHeight(max);
             int by = ly + (int) ((listH() - bar) * scroll / max);
-            g.fill(bx, ly, bx + 4, ly + listH(), Ui.ROW);
-            g.fill(bx, by, bx + 4, by + bar, this.dragging ? Ui.TEXT : Ui.ACCENT);
+            Ui.scrollbar(g, bx, ly, 4, listH(), by - ly, bar, this.dragging);
         }
         super.render(g, mouseX, mouseY, delta);
+        g.pose().popMatrix();
     }
 
     private int barHeight(int max) {
@@ -282,15 +295,15 @@ public class MenuScreen extends Screen {
     private void row(GuiGraphics g, Module m, int x, int y, int mouseX, int mouseY) {
         int w = listW();
         boolean hover = Ui.inside(mouseX, mouseY, x, y, w, ROW);
-        g.fill(x, y, x + w, y + ROW, hover ? Ui.ACCENT : LINE);
-        g.fill(x + 1, y + 1, x + w - 1, y + ROW - 1, hover ? Ui.ROW_HOVER : Ui.ROW);
-        if (m.enabled) {
-            g.fill(x, y, x + 2, y + ROW, Ui.ACCENT);
-        }
+        float glow = ease(this.glows.getOrDefault(m, 0.0F), hover ? 1 : 0, 18);
+        float on = ease(this.switches.getOrDefault(m, m.enabled ? 1.0F : 0.0F), m.enabled ? 1 : 0, 16);
+        this.glows.put(m, glow);
+        this.switches.put(m, on);
+        Ui.card(g, x, y, w, ROW, 7, Ui.mix(Ui.mix(LINE, Ui.ACCENT, on * 0.35F), Ui.ACCENT, glow),
+                Ui.mix(Ui.mix(Ui.ROW, Ui.ACCENT, on * 0.07F), Ui.ROW_HOVER, glow));
         g.renderItem(icon(m), x + 7, y + 5);
         int sx = x + w - SWITCH;
-        g.fill(sx, y + 1, sx + 1, y + ROW - 1, LINE);
-        Ui.toggle(g, sx + 6, y + 7, m.enabled);
+        Ui.toggle(g, sx + 6, y + 7, on);
         int end = sx - 4;
         String label = extra(m);
         if (label != null) {
@@ -328,14 +341,16 @@ public class MenuScreen extends Screen {
     private void sidebar(GuiGraphics g, int mouseX, int mouseY) {
         int x = left();
         int categories = Module.Category.values().length;
-        g.pose().pushMatrix();
-        g.pose().translate(x + 4, top() + 4);
-        g.pose().scale(2, 2);
-        g.drawString(this.font, "NX", 0, 0, Ui.ACCENT, true);
-        g.pose().popMatrix();
-        g.drawString(this.font, "CLIENT", x + 32, top() + 10, Ui.TEXT, true);
-        panel(g, x, top() + LOGO, SIDE, sideY(sideCount() - 1) + STEP + 3 - top() - LOGO);
-        g.fill(x + 6, sideY(categories + 1) - 5, x + SIDE - 6, sideY(categories + 1) - 4, LINE);
+        g.blit(RenderPipelines.GUI_TEXTURED, LOGO_IMAGE, x + 6, top() - 1, 0, 0, 42, 22, 608, 320, 608, 320, Ui.mix(Ui.ACCENT, 0xFFFFFFFF, 0.25F));
+        g.drawString(this.font, "Client", x + 50, top() + 7, Ui.TEXT, true);
+        Ui.panel(g, x, top() + LOGO, SIDE, sideY(sideCount() - 1) + STEP + 3 - top() - LOGO);
+        g.fill(x + 10, sideY(categories + 1) - 5, x + SIDE - 10, sideY(categories + 1) - 4, LINE);
+        // Die Markierung gleitet zum ausgesuchten Bereich.
+        int goal = sideY(tab == null ? 0 : tab.ordinal() + 1);
+        this.mark = this.mark < 0 ? goal : ease(this.mark, goal, 18);
+        if (this.search.isBlank()) {
+            Ui.round(g, x + 4, this.mark, SIDE - 8, STEP - 2, 6, Ui.ACCENT_DARK);
+        }
         for (int i = 0; i < sideCount(); i++) {
             int y = sideY(i);
             boolean hover = Ui.inside(mouseX, mouseY, x + 4, y, SIDE - 8, STEP - 2);
@@ -345,7 +360,9 @@ public class MenuScreen extends Screen {
             }
             Module.Category c = i == 0 ? null : Module.Category.values()[i - 1];
             boolean on = this.search.isBlank() && c == tab;
-            g.fill(x + 4, y, x + SIDE - 4, y + STEP - 2, on ? Ui.ACCENT_DARK : hover ? Ui.ROW_HOVER : Ui.ROW);
+            if (hover && !on) {
+                Ui.round(g, x + 4, y, SIDE - 8, STEP - 2, 6, Ui.ROW_HOVER);
+            }
             g.drawString(this.font, sideName(i), x + 9, y + 5, on || hover ? Ui.TEXT : Ui.MUTED, false);
             // Rechts steht, wie viele Funktionen gerade an sind.
             int count = 0;
@@ -386,6 +403,10 @@ public class MenuScreen extends Screen {
         }
         double mx = event.x();
         double my = event.y();
+        if (Ui.inside(mx, my, listX(), top() + 7, hudX() - 6 - listX(), 16)) {
+            this.setFocused(this.box);
+            return true;
+        }
         int categories = Module.Category.values().length;
         for (int i = 0; i < sideCount(); i++) {
             if (!Ui.inside(mx, my, left() + 4, sideY(i), SIDE - 8, STEP - 2)) {

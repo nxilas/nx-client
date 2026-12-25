@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
 
 /** Farben für Gegenstände: links die Sachen, rechts die Farbe mit Vorher und Nachher. */
 public class PaintScreen extends Screen {
-    private static final int W = 316;
+    private static final int W = 326;
     private static final int H = 226;
     private static final int LIST = 124;
     private static final int ROW = 20;
@@ -57,19 +57,17 @@ public class PaintScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        if (Minecraft.getInstance().level == null) {
-            g.fillGradient(0, 0, this.width, this.height, Ui.BG_TOP, Ui.BG_BOTTOM);
-        } else {
-            g.fill(0, 0, this.width, this.height, 0x90000000);
+        if (Minecraft.getInstance().level != null) {
+            this.renderBlurredBackground(g);
         }
+        Ui.backdrop(g, this.width, this.height);
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         int x = left();
         int y = top();
-        g.fill(x, y, x + W, y + H, 0xFF1E1C22);
-        g.fill(x, y, x + W, y + 1, Ui.ACCENT);
+        Ui.panel(g, x, y, W, H);
         g.drawString(this.font, Lang.t("Farben", "Colors"), x + 8, y + 9, Ui.TEXT, true);
         if (!this.message.isEmpty() || Paints.changed()) {
             String text = this.message.isEmpty() ? Lang.t("Noch nicht übernommen", "Not applied yet") : this.message;
@@ -83,10 +81,7 @@ public class PaintScreen extends Screen {
             int ry = ly + i * ROW - (int) this.scroll;
             boolean hover = Ui.inside(mouseX, mouseY, x + 4, Math.max(ry, ly), LIST - 8, ROW - 1) && mouseY < ry + ROW - 1;
             if (i == selected || hover) {
-                g.fill(x + 4, ry, x + LIST - 4, ry + ROW - 1, i == selected ? 0xFF3B3841 : 0xFF2A282F);
-            }
-            if (i == selected) {
-                g.fill(x + 4, ry, x + 6, ry + ROW - 1, Ui.ACCENT);
+                Ui.round(g, x + 4, ry, LIST - 8, ROW - 1, 6, i == selected ? Ui.ACCENT_DARK : Ui.ROW_HOVER);
             }
             picture(g, group, Paints.get(group), x + 9, ry + 1, 17);
             g.drawString(this.font, group.title(), x + 31, ry + 6, i == selected ? Ui.TEXT : Ui.MUTED, true);
@@ -94,8 +89,7 @@ public class PaintScreen extends Screen {
         g.disableScissor();
         int bar = listHeight() * listHeight() / Math.max(listHeight(), Paints.GROUPS.size() * ROW);
         int by = ly + (int) ((listHeight() - bar) * this.scroll / Math.max(1, maxScroll()));
-        g.fill(x + LIST - 2, ly, x + LIST, ly + listHeight(), Ui.ROW);
-        g.fill(x + LIST - 2, by, x + LIST, by + bar, Ui.ACCENT);
+        Ui.scrollbar(g, x + LIST - 2, ly, 3, listHeight(), by - ly, bar, false);
 
         Paints.Group group = Paints.GROUPS.get(selected);
         int choice = Paints.get(group);
@@ -103,9 +97,8 @@ public class PaintScreen extends Screen {
         g.drawString(this.font, group.title(), cx, ly + 2, Ui.TEXT, true);
         for (int i = 0; i < 2; i++) {
             int bx = cx + i * 91;
-            g.fill(bx, ly + 14, bx + 88, ly + 94, 0xFF3B3841);
+            Ui.card(g, bx, ly + 14, 88, 80, 7, Ui.LINE, Ui.ROW);
             picture(g, group, i == 0 ? -1 : choice, bx + 12, ly + 16, 64);
-            g.fill(bx, ly + 82, bx + 88, ly + 94, 0xFF2A282F);
             Ui.centered(g, i == 0 ? Lang.t("Vorher", "Before") : Lang.t("Nachher", "After"), bx + 44, ly + 84, Ui.MUTED);
         }
         for (int i = 0; i < Paints.COLORS.length * 3; i++) {
@@ -113,8 +106,10 @@ public class PaintScreen extends Screen {
             int sy = swatchY(i);
             boolean on = i == choice;
             boolean hover = Ui.inside(mouseX, mouseY, sx, sy, SWATCH, SWATCH);
-            g.fill(sx, sy, sx + SWATCH, sy + SWATCH, on ? 0xFFFFFFFF : hover ? 0xFFA8A0B5 : 0xFF141217);
-            g.fill(sx + 1, sy + 1, sx + SWATCH - 1, sy + SWATCH - 1, Paints.swatch(i));
+            if (on || hover) {
+                Ui.round(g, sx, sy, SWATCH, SWATCH, SWATCH / 2.0F, on ? 0xFFFFFFFF : Ui.MUTED);
+            }
+            Ui.round(g, sx + 1.5F, sy + 1.5F, SWATCH - 3, SWATCH - 3, SWATCH / 2.0F, Paints.swatch(i));
         }
         button(g, Lang.t("Normal", "Default"), cx, y + H - 52, 88, mouseX, mouseY);
         button(g, Lang.t("Alles normal", "Reset all"), cx + 91, y + H - 52, 88, mouseX, mouseY);

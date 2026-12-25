@@ -14,8 +14,7 @@ public class CrosshairScreen extends Screen {
     private static final int COLUMNS = 6;
     private static final int CELL = 9;
     private static final int GRID = Crosshair.SIZE * CELL;
-    private static final int PANEL = 0xFF1E1C22;
-    private static final int FIELD = 0xFF3B3841;
+    private static final int FIELD = 0xFF2A2436;
 
     private final Screen parent;
     /** Beim Malen mit gedrückter Maus: setzen oder löschen, null = gerade nicht. */
@@ -52,19 +51,17 @@ public class CrosshairScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        if (Minecraft.getInstance().level == null) {
-            g.fillGradient(0, 0, this.width, this.height, Ui.BG_TOP, Ui.BG_BOTTOM);
-        } else {
-            g.fill(0, 0, this.width, this.height, 0x90000000);
+        if (Minecraft.getInstance().level != null) {
+            this.renderBlurredBackground(g);
         }
+        Ui.backdrop(g, this.width, this.height);
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         int x = left();
         int y = top();
-        g.fill(x, y, x + W, y + H, PANEL);
-        g.fill(x, y, x + W, y + 1, Ui.ACCENT);
+        Ui.panel(g, x, y, W, H);
         g.drawString(this.font, Lang.t("Fadenkreuz", "Crosshair"), x + 9, y + 9, Ui.TEXT, true);
         Ui.toggle(g, x + 130, y + 7, Module.CROSSHAIR.enabled);
 
@@ -74,8 +71,7 @@ public class CrosshairScreen extends Screen {
             int ty = tileY(i);
             boolean on = i == Crosshair.selected;
             boolean hover = Ui.inside(mouseX, mouseY, tx, ty, TILE, TILE);
-            g.fill(tx, ty, tx + TILE, ty + TILE, on ? Ui.ACCENT : 0xFF24222A);
-            g.fill(tx + 1, ty + 1, tx + TILE - 1, ty + TILE - 1, hover || on ? 0xFF55505C : FIELD);
+            Ui.card(g, tx, ty, TILE, TILE, 6, on ? Ui.ACCENT : hover ? Ui.MUTED : Ui.LINE, on ? Ui.ACCENT_DARK : FIELD);
             Crosshair.draw(g, Crosshair.get(i), tx + TILE / 2.0F, ty + TILE / 2.0F, 1.0F, argb, Crosshair.outline);
         }
 
@@ -101,8 +97,10 @@ public class CrosshairScreen extends Screen {
             int cx = gridX() + i * 13;
             int cy = gridY() + GRID + 5;
             boolean on = Crosshair.COLORS[i] == Crosshair.color;
-            g.fill(cx, cy, cx + 12, cy + 12, on ? Ui.TEXT : 0xFF24222A);
-            g.fill(cx + 1, cy + 1, cx + 11, cy + 11, 0xFF000000 | Crosshair.COLORS[i]);
+            if (on) {
+                Ui.round(g, cx, cy, 12, 12, 6, Ui.TEXT);
+            }
+            Ui.round(g, cx + 1.5F, cy + 1.5F, 9, 9, 4.5F, 0xFF000000 | Crosshair.COLORS[i]);
         }
         int size = Math.round(Crosshair.SCALES[Crosshair.scale] * 100);
         button(g, Lang.t("Größe ", "Size ") + size + "%", gridX(), by - 20, 74, mouseX, mouseY);
@@ -115,9 +113,7 @@ public class CrosshairScreen extends Screen {
     }
 
     private static void button(GuiGraphics g, String text, int x, int y, int w, int mouseX, int mouseY) {
-        g.fill(x, y, x + w, y + 16, Ui.inside(mouseX, mouseY, x, y, w, 16) ? 0xFF55505C : FIELD);
-        g.fill(x, y + 15, x + w, y + 16, 0xFF24222A);
-        Ui.centered(g, text, x + w / 2, y + 4, Ui.TEXT);
+        Ui.button(g, text, x, y, w, 16, Ui.inside(mouseX, mouseY, x, y, w, 16));
     }
 
     /** Malt einen Pixel. Ein fertiges Bild wird dabei zuerst kopiert, damit das Original bleibt. */

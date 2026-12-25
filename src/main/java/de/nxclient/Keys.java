@@ -42,8 +42,7 @@ public final class Keys {
     }
 
     public static void draw(GuiGraphics g, String label, int x, int y, int w, boolean hover, boolean active) {
-        g.fill(x, y, x + w, y + 14, active || hover ? Ui.ACCENT : Ui.OFF);
-        g.fill(x + 1, y + 1, x + w - 1, y + 13, active ? Ui.ACCENT_DARK : 0xFF24222A);
+        Ui.card(g, x, y, w, 14, 5, active || hover ? Ui.ACCENT : Ui.OFF, active ? Ui.ACCENT_DARK : 0xFF24202E);
         Ui.centered(g, label, x + w / 2, y + 3, Ui.TEXT);
     }
 

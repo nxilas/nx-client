@@ -1030,7 +1030,7 @@ namespace NxLauncher
                 for (int x = 0; x < AuroraW; x++)
                 {
                     float u = x / (float)AuroraW;
-                    float foot = AuroraH * (0.62F + 0.24F * band) + 5F * (float)Math.Sin(u * 7 + t * 1.3F + band * 2) + 3F * (float)Math.Sin(u * 17 - t * 1.9F + band);
+                    float foot = AuroraH * (0.40F + 0.26F * band) + 5F * (float)Math.Sin(u * 7 + t * 1.3F + band * 2) + 3F * (float)Math.Sin(u * 17 - t * 1.9F + band);
                     float rays = 0.62F + 0.38F * (float)Math.Sin(u * 46 + t * 3.1F + 4 * Math.Sin(u * 9 - t));
                     float power = rays * (0.5F + 0.5F * (float)Math.Sin(u * 5.2F - t * 0.7F + band * 1.7F)) * Math.Min(1F, Math.Min(u, 1 - u) * 6);
                     if (power <= 0)
