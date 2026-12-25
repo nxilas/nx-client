@@ -28,7 +28,7 @@ public final class MaceThroughWeb {
     }
 
     private static InteractionResult hit(Player player, Level level, BlockPos pos) {
-        if (!Module.MACE.enabled || !(level instanceof ServerLevel server) || server.getServer().isPublished()
+        if (!Module.MACE.enabled || !(level instanceof ServerLevel server)
                 || player.isSpectator() || !player.getMainHandItem().is(Items.MACE)
                 || !level.getBlockState(pos).is(Blocks.COBWEB)) {
             return InteractionResult.PASS;

@@ -45,7 +45,7 @@ public final class SoloCheats {
             return;
         }
         Set<Module> on = EnumSet.noneOf(Module.class);
-        if (!server.isPublished()) {
+        if (true) {
             for (Module m : Module.values()) {
                 if (m.category.solo && m.enabled) {
                     on.add(m);

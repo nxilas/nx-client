@@ -14,7 +14,6 @@ public final class Keys {
     public static KeyMapping menu;
     public static KeyMapping zoom;
     public static KeyMapping dance;
-    public static KeyMapping build;
     /** Diese Taste wird gerade neu ausgesucht. */
     private static KeyMapping waiting;
 
@@ -26,7 +25,6 @@ public final class Keys {
         menu = add("menu", GLFW.GLFW_KEY_RIGHT_SHIFT, category);
         zoom = add("zoom", GLFW.GLFW_KEY_V, category);
         dance = add("dance", GLFW.GLFW_KEY_B, category);
-        build = add("build", GLFW.GLFW_KEY_N, category);
     }
 
     private static KeyMapping add(String name, int key, KeyMapping.Category category) {
