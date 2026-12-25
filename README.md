@@ -47,5 +47,6 @@ Der Nx Client hat einen eigenen Ordner: `%appdata%\.nxclient`. Deine normalen We
 - **Launcher:** Schnell beitreten mit Spielerzahl und Ping (bis zu 6 Server), Mods von Modrinth suchen, installieren, ein- und ausschalten, Arbeitsspeicher einstellen.
 - **HUD:** FPS, Koordinaten, Ping, Tastenanzeige, Rüstung, Tränke. Mit „HUD ordnen“ verschiebst du alles mit der Maus.
 - **Optik:** Zoom, Fullbright, eigener Startbildschirm. Frag auf Servern nach, ob Fullbright erlaubt ist.
+- **Shulker-Vorschau:** Zeig im Inventar auf eine Shulker-Box und du siehst alles, was drin ist.
 - **Partikel:** Totem, Totem-Animation, Raketen, Explosionen, Treffer und Tränke einzeln ausschalten.
 - **Bewegung und Kampf (nur in deiner eigenen Einzelspielerwelt):** Fliegen, Speed, Hoch springen, Kein Fallschaden, Unsterblich, Mehr Reichweite, Mace durch Netze, Schnell abbauen.

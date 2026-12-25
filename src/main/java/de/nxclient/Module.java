@@ -35,6 +35,8 @@ public enum Module {
             "Custom crosshair", "Pick one or draw your own", Category.OPTIK, false),
     DANCE("Tänze", "Taste öffnet die Auswahl",
             "Dances", "The key opens the selection", Category.OPTIK, true),
+    SHULKER("Shulker-Vorschau", "Inhalt sehen beim Draufzeigen",
+            "Shulker preview", "See the contents on hover", Category.OPTIK, true),
 
     P_TOTEM("Totem-Partikel", "Beim Totem-Pop",
             "Totem particles", "When a totem pops", Category.PARTICLES, true),

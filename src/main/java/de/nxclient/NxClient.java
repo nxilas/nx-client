@@ -50,6 +50,7 @@ public class NxClient implements ClientModInitializer {
             }
         });
         MaceThroughWeb.register();
+        ShulkerTooltip.register();
         LOGGER.info("Nx Client geladen");
     }
 
