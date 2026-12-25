@@ -22,6 +22,18 @@ namespace NxLauncher
             items.Add(new Item { Control = control, Start = control.Bounds, MoveX = moveX, MoveY = moveY, GrowX = growX, GrowY = growY });
         }
 
+        /// <summary>Übernimmt eine neue Höhe, damit sie beim nächsten Verteilen bleibt.</summary>
+        public void KeepHeight(Control control)
+        {
+            foreach (Item item in items)
+            {
+                if (item.Control == control)
+                {
+                    item.Start.Height = control.Height;
+                }
+            }
+        }
+
         /// <summary>dx/dy: wie viel mehr Platz da ist als im kleinsten Fenster.</summary>
         public void Apply(int dx, int dy)
         {

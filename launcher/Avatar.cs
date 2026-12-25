@@ -238,7 +238,9 @@ namespace NxLauncher
         /// <summary>Zeichnet die Figur in das Bild. time zählt 20 Schritte pro Sekunde, wie im Spiel.</summary>
         public void Render(Bitmap target, float time)
         {
-            var mesh = new FigureMesh(Width, Height, 24F, 0.06F, 62F, 85F, 99F);
+            // Größeres Bild = schärfere Figur, die Aufteilung bleibt gleich.
+            float zoom = target.Width / (float)Width;
+            var mesh = new FigureMesh(target.Width, target.Height, 24F, 0.06F, 62F * zoom, 85F * zoom, 99F * zoom);
             FigureParts.Skin(mesh, skin, slim);
             if (cape != null)
             {
@@ -264,7 +266,7 @@ namespace NxLauncher
             {
                 FigureAura.Draw(mesh, auraParts, Shape(aura), aura.EndsWith("_black", StringComparison.Ordinal) ? 0x5C5866 : ColorOf(aura), time);
             }
-            BitmapData data = target.LockBits(new Rectangle(0, 0, Width, Height), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+            BitmapData data = target.LockBits(new Rectangle(0, 0, target.Width, target.Height), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
             try
             {
                 Marshal.Copy(mesh.Pixels, 0, data.Scan0, mesh.Pixels.Length);
@@ -310,9 +312,22 @@ namespace NxLauncher
             }
         }
 
-        public static Bitmap NewImage()
+        public static Bitmap NewImage(float zoom = 1F)
         {
-            return new Bitmap(Width, Height, PixelFormat.Format32bppArgb);
+            return new Bitmap((int)(Width * zoom), (int)(Height * zoom), PixelFormat.Format32bppArgb);
+        }
+
+        /// <summary>Höhe der Füße im Bild.</summary>
+        public const int Feet = 192;
+
+        /// <summary>Oberkante der Figur im Bild, je nach Hut und Aura.</summary>
+        public int Top
+        {
+            get
+            {
+                string shape = Shape(aura);
+                return shape == "cloud" || shape == "rain" ? 0 : hat != "" || shape == "crown" ? 38 : 66;
+            }
         }
 
         private static string Shape(string id)

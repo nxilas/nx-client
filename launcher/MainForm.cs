@@ -32,9 +32,11 @@ namespace NxLauncher
         private readonly Label status;
         private readonly Panel serverList;
         private readonly TextBox serverInput;
+        private readonly NxBox serverCard;
+        private readonly NxBox serverField;
+        private readonly Button serverAdd;
         private readonly Button play;
         private readonly Button direct;
-        private readonly Label mode;
         private readonly HeroPanel hero;
         private readonly ModsPage mods;
         private readonly CapesPage capes;
@@ -62,7 +64,7 @@ namespace NxLauncher
             MinimumSize = Size;
             StartPosition = FormStartPosition.CenterScreen;
             Theme.DarkTitle(this);
-            BackColor = Theme.Back;
+            BackColor = Theme.Side;
             ForeColor = Theme.Light;
             Font = new Font("Segoe UI", 10F);
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -90,32 +92,31 @@ namespace NxLauncher
             ((NxButton)play).Glow = true;
             play.Click += async (s, e) => await Start(null);
             home.Controls.Add(play);
-            mode = Theme.Text("", Theme.Muted, 9.5F, false, 26, 464, 340, 22);
-            mode.TextAlign = ContentAlignment.MiddleCenter;
-            home.Controls.Add(mode);
             direct = Theme.Button(L.T("Direktstart einrichten", "Set up direct start"), Theme.Row, 28, 344, 300, 34);
             direct.Click += (s, e) => SetUpDirect();
             home.Controls.Add(direct);
-            hero.Attach(play, direct, mode);
+            hero.Attach(play, direct);
             Activated += async (s, e) =>
             {
                 ShowMode();
                 await ShowFigure();
             };
 
-            var card = new Panel { BackColor = Theme.Card, Bounds = new Rectangle(524, 24, 282, 452) };
-            card.Controls.Add(Theme.Text(L.T("Schnell beitreten", "Quick Join"), Theme.Light, 12F, true, 12, 11, 170, 28));
-            Button refresh = Theme.Button(L.T("Neu laden", "Refresh"), Theme.Row, 184, 11, 86, 28);
+            serverCard = new NxBox(Color.FromArgb(228, Theme.Side), 4) { Bounds = new Rectangle(524, 24, 282, 200) };
+            serverCard.Controls.Add(Theme.Text(L.T("Schnell beitreten", "Quick Join"), Theme.Light, 12F, true, 11, 12, 170, 28));
+            Button refresh = Theme.Button(L.T("Neu laden", "Refresh"), Theme.Row, 190, 12, 80, 26);
             refresh.Font = new Font("Segoe UI", 8.5F);
             refresh.Click += (s, e) => ShowServers();
-            card.Controls.Add(refresh);
-            serverList = new Panel { BackColor = Theme.Card, Bounds = new Rectangle(12, 50, 258, 348) };
-            card.Controls.Add(serverList);
+            serverCard.Controls.Add(refresh);
+            serverList = new Panel { BackColor = Color.Transparent, Bounds = new Rectangle(12, 50, 258, 58) };
+            serverCard.Controls.Add(serverList);
+            serverField = new NxBox(Theme.Card, 3) { Bounds = new Rectangle(12, 114, 212, 34) };
             serverInput = new TextBox
             {
-                BackColor = Theme.Row, ForeColor = Theme.Light, BorderStyle = BorderStyle.FixedSingle,
-                Bounds = new Rectangle(12, 410, 150, 28), Font = new Font("Segoe UI", 11F), MaxLength = 100
+                BackColor = Theme.Card, ForeColor = Theme.Light, BorderStyle = BorderStyle.None,
+                Bounds = new Rectangle(11, 8, 190, 20), Font = new Font("Segoe UI", 10F), MaxLength = 100
             };
+            Theme.Hint(serverInput, L.T("Server hinzufügen ...", "Add a server ..."));
             serverInput.KeyDown += (s, e) =>
             {
                 if (e.KeyCode == Keys.Enter)
@@ -124,12 +125,15 @@ namespace NxLauncher
                     AddServer();
                 }
             };
-            card.Controls.Add(serverInput);
-            Button add = Theme.Button(L.T("Hinzufügen", "Add"), Theme.DarkAccent, 170, 409, 100, 30);
-            add.Click += (s, e) => AddServer();
-            card.Controls.Add(add);
-            home.Controls.Add(card);
-            stretch.Add(card, moveX: true);
+            serverField.Click += (s, e) => serverInput.Focus();
+            serverField.Controls.Add(serverInput);
+            serverCard.Controls.Add(serverField);
+            serverAdd = Theme.Button("+", Theme.Accent, 230, 114, 40, 34);
+            serverAdd.Font = new Font("Segoe UI", 14F, FontStyle.Bold);
+            serverAdd.Click += (s, e) => AddServer();
+            serverCard.Controls.Add(serverAdd);
+            home.Controls.Add(serverCard);
+            stretch.Add(serverCard, moveX: true);
 
             // Seite 2: Mods
             mods = new ModsPage(() => GameDir, text => status.Text = text);
@@ -234,7 +238,7 @@ namespace NxLauncher
             capes.Stretch.Apply(dx, dy);
             skins.Stretch.Apply(dx, dy);
             ResumeLayout();
-            hero.Invalidate();
+            hero.Invalidate(true);
         }
 
         /// <summary>F11: echtes Vollbild ohne Rahmen, noch einmal F11 oder ESC geht zurück.</summary>
@@ -266,7 +270,7 @@ namespace NxLauncher
         private void ShowMode()
         {
             bool ready = DirectReady;
-            mode.Text = ready ? L.T("Direktstart ist an: Ein Klick und das Spiel startet.", "Direct start is on: one click starts the game.") : L.T("Startet über den Minecraft Launcher.", "Starts through the Minecraft Launcher.");
+            hero.Info = ready ? L.T("Direktstart ist an: Ein Klick und das Spiel startet.", "Direct start is on: one click starts the game.") : L.T("Startet über den Minecraft Launcher.", "Starts through the Minecraft Launcher.");
             direct.Visible = !ready;
             hero.PositionControls();
         }
@@ -304,10 +308,15 @@ namespace NxLauncher
                 }
             }
             ShowServers();
-            int[] want = { 0, 1 };
-            foreach (int i in want)
+            for (int i = 0; i <= pages.Count; i++)
             {
-                ShowPage(i);
+                // Zuletzt noch einmal die Startseite in groß.
+                if (i == pages.Count)
+                {
+                    ClientSize = new Size(1500, 850);
+                    Arrange();
+                }
+                ShowPage(i % pages.Count);
                 for (int t = 0; t < 8; t++)
                 {
                     Application.DoEvents();
@@ -417,18 +426,24 @@ namespace NxLauncher
                 serverList.Controls.Add(Theme.Text(L.T("Noch kein Server. Gib unten eine Adresse ein.", "No server yet. Enter an address below."),
                     Theme.Muted, 10F, false, 4, 8, 250, 44));
             }
+            // Der Kasten ist immer nur so hoch wie nötig.
+            int list = Math.Max(58, y);
+            serverList.Height = list;
+            serverField.Top = serverAdd.Top = 50 + list + 2;
+            serverCard.Height = 50 + list + 2 + 34 + 12;
+            stretch.KeepHeight(serverCard);
         }
 
         private Panel ServerRow(string address, int y)
         {
-            var row = new Panel { BackColor = Theme.Row, Bounds = new Rectangle(0, y, 258, 52) };
-            var icon = new ServerIcon(address) { BackColor = Theme.Row, Bounds = new Rectangle(8, 8, 36, 36) };
+            var row = new NxBox(Theme.Card, 3) { Bounds = new Rectangle(0, y, 258, 52) };
+            var icon = new ServerIcon(address) { BackColor = Theme.Card, Bounds = new Rectangle(8, 8, 36, 36) };
             row.Controls.Add(icon);
             Label name = Theme.Text(address, Theme.Light, 10F, true, 48, 7, 118, 20);
             name.AutoEllipsis = true;
             name.UseMnemonic = false;
             row.Controls.Add(name);
-            var bars = new PingBars { BackColor = Theme.Row, Location = new Point(51, 30) };
+            var bars = new PingBars { BackColor = Theme.Card, Location = new Point(51, 30) };
             row.Controls.Add(bars);
             Label info = Theme.Text(L.T("lädt ...", "loading ..."), Theme.Muted, 8.5F, false, 72, 28, 94, 18);
             info.AutoEllipsis = true;

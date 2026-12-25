@@ -10,10 +10,10 @@ namespace NxLauncher
     /// <summary>Farben und Bausteine der Oberfläche.</summary>
     internal static class Theme
     {
-        public static readonly Color Back = Color.FromArgb(30, 28, 34);
-        public static readonly Color Side = Color.FromArgb(24, 22, 27);
-        public static readonly Color Card = Color.FromArgb(42, 40, 47);
-        public static readonly Color Row = Color.FromArgb(59, 56, 65);
+        public static Color Back = Color.FromArgb(24, 22, 30);
+        public static Color Side = Color.FromArgb(17, 15, 22);
+        public static Color Card = Color.FromArgb(35, 32, 42);
+        public static Color Row = Color.FromArgb(51, 47, 61);
         public static Color Accent = Color.FromArgb(143, 66, 245);
         public static Color DarkAccent = Color.FromArgb(76, 31, 143);
         public static readonly Color Light = Color.FromArgb(240, 236, 224);
@@ -27,6 +27,11 @@ namespace NxLauncher
         {
             Accent = Color.FromArgb(color.R, color.G, color.B);
             DarkAccent = Color.FromArgb(color.R / 2, color.G / 2, color.B / 2);
+            // Die Grautöne bekommen einen Hauch der Farbe, dann passt alles zusammen.
+            Back = Mix(Color.FromArgb(24, 22, 30), Accent, 0.04F);
+            Side = Mix(Color.FromArgb(17, 15, 22), Accent, 0.04F);
+            Card = Mix(Color.FromArgb(35, 32, 42), Accent, 0.05F);
+            Row = Mix(Color.FromArgb(51, 47, 61), Accent, 0.07F);
         }
 
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
@@ -58,6 +63,44 @@ namespace NxLauncher
             return Color.FromArgb((int)(a.R + (b.R - a.R) * part), (int)(a.G + (b.G - a.G) * part), (int)(a.B + (b.B - a.B) * part));
         }
 
+        /// <summary>Rechteck mit ausgeschnittenen Pixelecken.</summary>
+        public static void Notch(Graphics g, Color color, Rectangle r, int corner)
+        {
+            using (var brush = new SolidBrush(color))
+            {
+                g.FillRectangle(brush, r.X + corner, r.Y, r.Width - corner * 2, corner);
+                g.FillRectangle(brush, r.X, r.Y + corner, r.Width, r.Height - corner * 2);
+                g.FillRectangle(brush, r.X + corner, r.Bottom - corner, r.Width - corner * 2, corner);
+            }
+        }
+
+        /// <summary>Malt das, was hinter einem Baustein liegt, damit die Pixelecken durchsichtig aussehen.</summary>
+        public static void Behind(Graphics g, Control control)
+        {
+            Control parent = control.Parent;
+            if (parent == null)
+            {
+                return;
+            }
+            var backdrop = parent as IBackdrop;
+            if (backdrop == null && parent.BackColor.A == 255)
+            {
+                g.Clear(parent.BackColor);
+                return;
+            }
+            GraphicsState before = g.Save();
+            g.TranslateTransform(-control.Left, -control.Top);
+            if (backdrop != null)
+            {
+                backdrop.PaintBackdrop(g);
+            }
+            else
+            {
+                Behind(g, parent);
+            }
+            g.Restore(before);
+        }
+
         /// <summary>Zeichnet einen Bildausschnitt mit harten Pixeln.</summary>
         public static void DrawPixels(Graphics g, Image image, Rectangle target, Rectangle source)
         {
@@ -71,6 +114,15 @@ namespace NxLauncher
         public static void DarkScroll(Control control)
         {
             control.HandleCreated += (s, e) => SetWindowTheme(control.Handle, "DarkMode_Explorer", null);
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr first, string text);
+
+        /// <summary>Grauer Hinweis in einem leeren Eingabefeld.</summary>
+        public static void Hint(TextBox box, string text)
+        {
+            box.HandleCreated += (s, e) => SendMessage(box.Handle, 0x1501, (IntPtr)1, text);
         }
 
         public static Label Text(string text, Color color, float size, bool bold, int x, int y, int width, int height)
@@ -97,6 +149,39 @@ namespace NxLauncher
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold)
             };
             return button;
+        }
+    }
+
+    /// <summary>Fläche mit eigenem Bild, das durch die Ecken der Bausteine darauf zu sehen ist.</summary>
+    internal interface IBackdrop
+    {
+        void PaintBackdrop(Graphics g);
+    }
+
+    /// <summary>Fläche mit Pixelecken: Kasten auf der Startseite, Serverzeile oder Eingabefeld.</summary>
+    internal sealed class NxBox : Panel, IBackdrop
+    {
+        private readonly Color fill;
+        private readonly int corner;
+
+        public NxBox(Color fill, int corner)
+        {
+            this.fill = fill;
+            this.corner = corner;
+            // Bausteine darin übernehmen diese Farbe.
+            BackColor = Color.FromArgb(255, fill);
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        public void PaintBackdrop(Graphics g)
+        {
+            Theme.Behind(g, this);
+            Theme.Notch(g, fill, new Rectangle(0, 0, Width, Height), corner);
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            PaintBackdrop(e.Graphics);
         }
     }
 
@@ -149,75 +234,62 @@ namespace NxLauncher
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
+            Theme.Behind(g, this);
             Color color = Enabled ? BackColor : Theme.Mix(BackColor, Theme.Back, 0.5F);
             if (Hover && Enabled)
             {
                 color = Theme.Mix(color, Color.White, 0.12F);
             }
-            int edge = Height >= 50 ? 4 : 2;
+            var face = new Rectangle(0, 0, Width, Height);
+            int pixel = Glow ? 3 : 2;
             if (Glow)
             {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                int spread = Hover ? 12 : 8;
-                for (int k = spread; k > 0; k -= 2)
-                {
-                    using (var halo = new SolidBrush(Color.FromArgb(10, Theme.Mix(color, Color.White, 0.3F))))
-                    {
-                        g.FillRectangle(halo, -k, -k, Width + k * 2, Height + k * 2);
-                    }
-                }
-                using (var grad = new LinearGradientBrush(new Rectangle(0, 0, Width, Height),
-                    Theme.Mix(color, Color.White, 0.22F), Theme.Mix(color, Color.Black, 0.18F), 90F))
-                {
-                    g.FillRectangle(grad, 0, 0, Width, Height);
-                }
-                using (var dark = new SolidBrush(Theme.Mix(color, Color.Black, 0.4F)))
-                {
-                    if (!down)
-                    {
-                        g.FillRectangle(dark, 0, Height - edge, Width, edge);
-                    }
-                }
-                using (var tri = new SolidBrush(Color.FromArgb(235, 255, 255, 255)))
-                {
-                    int cy = down ? Height / 2 + 1 : Height / 2;
-                    int tx = 26;
-                    g.FillPolygon(tri, new[]
-                    {
-                        new Point(tx, cy - 11), new Point(tx + 18, cy), new Point(tx, cy + 11)
-                    });
-                }
+                // Dunkler Rand, damit der Knopf vor der Landschaft klar zu sehen ist.
+                Theme.Notch(g, Hover ? Theme.Light : Color.FromArgb(16, 11, 24), face, pixel);
+                face.Inflate(-pixel, -pixel);
+            }
+            int edge = Glow ? pixel * 2 : pixel;
+            if (down)
+            {
+                Theme.Notch(g, Theme.Mix(color, Color.Black, 0.12F), face, pixel);
             }
             else
             {
-            using (var fill = new SolidBrush(color))
-            using (var light = new SolidBrush(Theme.Mix(color, Color.White, down ? 0F : 0.18F)))
-            using (var dark = new SolidBrush(Theme.Mix(color, Color.Black, 0.35F)))
-            {
-                g.FillRectangle(fill, 0, 0, Width, Height);
-                g.FillRectangle(light, 0, 0, Width, edge / 2);
-                if (!down)
+                Theme.Notch(g, Theme.Mix(color, Color.Black, 0.38F), face, pixel);
+                Theme.Notch(g, color, new Rectangle(face.X, face.Y, face.Width, face.Height - edge), pixel);
+                using (var light = new SolidBrush(Theme.Mix(color, Color.White, 0.28F)))
                 {
-                    g.FillRectangle(dark, 0, Height - edge, Width, edge);
+                    g.FillRectangle(light, face.X + pixel, face.Y, face.Width - pixel * 2, Glow ? pixel : 1);
                 }
             }
+            int press = down ? edge / 2 : -edge / 2;
+            if (Glow)
+            {
+                // Play-Dreieck aus Pixeln.
+                using (var white = new SolidBrush(Enabled ? Color.White : Theme.Muted))
+                {
+                    for (int i = 0; i < 6; i++)
+                    {
+                        g.FillRectangle(white, 30 + i * pixel, Height / 2 + press - (6 - i) * pixel, pixel, (6 - i) * pixel * 2);
+                    }
+                }
             }
-            int lift = string.IsNullOrEmpty(Sub) ? 0 : 7;
-            var area = new Rectangle(0, (down ? 1 : -1) - lift, Width, Height);
+            int lift = string.IsNullOrEmpty(Sub) ? 0 : 9;
+            var area = new Rectangle(0, press - lift, Width, Height);
             const TextFormatFlags flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
                 | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
-            if (Height >= 50)
+            if (Glow)
             {
                 var shadow = new Rectangle(area.X + 2, area.Y + 2, area.Width, area.Height);
-                TextRenderer.DrawText(g, Text, Font, shadow, Theme.Mix(color, Color.Black, 0.45F), flags);
+                TextRenderer.DrawText(g, Text, Font, shadow, Theme.Mix(color, Color.Black, 0.5F), flags);
             }
             TextRenderer.DrawText(g, Text, Font, area, Enabled ? ForeColor : Theme.Muted, flags);
             if (!string.IsNullOrEmpty(Sub))
             {
-                var below = new Rectangle(0, Height / 2 + 4 + (down ? 1 : 0), Width, Height / 2 - 6);
+                var below = new Rectangle(0, Height / 2 + 6 + press, Width, 18);
                 using (var small = new Font(Font.FontFamily, 8.5F, FontStyle.Regular))
                 {
-                    TextRenderer.DrawText(g, Sub, small, below, Theme.Mix(ForeColor, color, 0.35F), flags);
+                    TextRenderer.DrawText(g, Sub, small, below, Theme.Mix(ForeColor, color, 0.2F), flags);
                 }
             }
         }
@@ -253,20 +325,22 @@ namespace NxLauncher
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            using (var fill = new SolidBrush(active ? Theme.Row : Hover ? Theme.Card : Theme.Side))
+            g.Clear(Theme.Side);
+            if (active || Hover)
             {
-                g.FillRectangle(fill, 0, 0, Width, Height);
-            }
-            if (active)
-            {
-                using (var stripe = new SolidBrush(Theme.Accent))
+                var field = new Rectangle(8, 0, Width - 16, Height);
+                Theme.Notch(g, Theme.Mix(Theme.Side, active ? Theme.Accent : Color.White, active ? 0.32F : 0.06F), field, 3);
+                if (active)
                 {
-                    g.FillRectangle(stripe, 0, 0, 4, Height);
+                    using (var stripe = new SolidBrush(Theme.Accent))
+                    {
+                        g.FillRectangle(stripe, 8, 3, 3, Height - 6);
+                    }
                 }
             }
-            Theme.DrawPixels(g, Icons, new Rectangle(18, (Height - 24) / 2, 24, 24),
+            Theme.DrawPixels(g, Icons, new Rectangle(20, (Height - 24) / 2, 24, 24),
                 new Rectangle(icon * 12, active || Hover ? 12 : 0, 12, 12));
-            TextRenderer.DrawText(g, Text, Font, new Rectangle(52, 0, Width - 54, Height), active || Hover ? Theme.Light : Theme.Muted,
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(54, 0, Width - 62, Height), active || Hover ? Theme.Light : Theme.Muted,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
         }
     }
@@ -351,69 +425,83 @@ namespace NxLauncher
         }
     }
 
-    /// <summary>Startseite mit gemaltem Pixelbild und der eigenen Figur. Alles wird doppelt so groß gezeichnet.</summary>
-    internal sealed class HeroPanel : Panel
+    /// <summary>Startseite: gemalte Pixel-Landschaft, davor die eigene Figur und leiser Schnee.</summary>
+    internal sealed class HeroPanel : Panel, IBackdrop
     {
+        private const int Flakes = 46;
+
         public readonly Avatar Figure = new Avatar();
-
-        private int RightEdge { get { return Math.Max(360, Width - 300); } }
-        private float Scale { get { return Math.Max(1.05F, Math.Min(RightEdge / 320F, Height * 0.56F / Avatar.Height)); } }
-        private int FigW { get { return (int)(Avatar.Width * Scale); } }
-        private int FigH { get { return (int)(Avatar.Height * Scale); } }
-        private int FigLeft { get { return CenterX - FigW / 2; } }
-        private int CenterX { get { return RightEdge / 2; } }
-        private int FigTop { get { return (int)(Height * 0.16F); } }
-
-        private Rectangle FigureArea
-        {
-            get { return new Rectangle(CenterX - FigW / 2, FigTop, FigW, FigH); }
-        }
-
-        private readonly Bitmap figureImage = Avatar.NewImage();
         private readonly Timer timer = new Timer { Interval = 66 };
-        private readonly float[] stars = NewStars();
         private readonly float[] snow = NewSnow();
+        private Bitmap scene;
+        private Bitmap figureImage;
         private float time;
+        private string info = "";
         private Control launch;
         private Control direct;
-        private Control info;
 
-        private static float[] NewStars()
+        public HeroPanel()
         {
-            var random = new Random(7);
-            var list = new System.Collections.Generic.List<float>();
-            for (int i = 0; i < 80; i++)
+            DoubleBuffered = true;
+            BackColor = Theme.Side;
+            timer.Tick += (s, e) =>
             {
-                list.Add((float)random.NextDouble());
-                list.Add((float)(random.NextDouble() * 0.62));
-                list.Add(1F + (float)random.NextDouble() * 2.6F);
-                list.Add((float)(random.NextDouble() * 6.28)); // Phase fürs Funkeln
-            }
-            return list.ToArray();
+                // Nur bewegen, wenn man hinschaut. So kostet es beim Spielen keine Leistung.
+                if (Visible && Form.ActiveForm != null)
+                {
+                    time += 1F;
+                    DrawFigure();
+                    Invalidate();
+                }
+            };
+            timer.Start();
         }
 
         private static float[] NewSnow()
         {
             var random = new Random(13);
-            var list = new System.Collections.Generic.List<float>();
-            for (int i = 0; i < 55; i++)
+            var list = new float[Flakes * 4];
+            for (int i = 0; i < list.Length; i++)
             {
-                list.Add((float)random.NextDouble());          // x
-                list.Add((float)random.NextDouble());          // y
-                list.Add(1.3F + (float)random.NextDouble() * 2.6F); // Größe
-                list.Add(0.004F + (float)random.NextDouble() * 0.008F); // Falltempo
-                list.Add((float)(random.NextDouble() * 6.28)); // Phase
+                list[i] = (float)random.NextDouble();
             }
-            return list.ToArray();
+            return list;
+        }
+
+        // ---------- Maße ----------
+
+        private int CenterX { get { return Math.Max(360, Width - 300) / 2; } }
+        private int Feet { get { return Height * 66 / 100; } }
+
+        /// <summary>Größe von einem Bildpunkt der Landschaft. Ein Skin-Pixel ist genau doppelt so groß.</summary>
+        private int Pixel { get { return Math.Max(3, (int)Math.Round(Math.Min(Height / 167F, Width / 200F))); } }
+
+        private Rectangle FigureArea
+        {
+            get
+            {
+                float zoom = Pixel / 2F;
+                int w = (int)(Avatar.Width * zoom);
+                return new Rectangle(CenterX - w / 2, Feet - (int)(Avatar.Feet * zoom), w, (int)(Avatar.Height * zoom));
+            }
         }
 
         /// <summary>Merkt sich die Knöpfe unter der Figur, damit sie immer mittig stehen.</summary>
-        public void Attach(Control launchButton, Control directButton, Control infoLabel)
+        public void Attach(Control launchButton, Control directButton)
         {
             launch = launchButton;
             direct = directButton;
-            info = infoLabel;
             PositionControls();
+        }
+
+        /// <summary>Kleine Zeile unter den Knöpfen.</summary>
+        public string Info
+        {
+            set
+            {
+                info = value;
+                Invalidate();
+            }
         }
 
         public void PositionControls()
@@ -422,41 +510,75 @@ namespace NxLauncher
             {
                 return;
             }
-            int w = Math.Max(230, Math.Min(330, RightEdge - 150));
-            int y = FigTop + FigH - 20;
-            launch.SetBounds(CenterX - w / 2, y, w, 66);
-            direct.SetBounds(CenterX - w / 2, y + 74, w, 34);
-            info.SetBounds(CenterX - 170, y + (direct.Visible ? 112 : 74), 340, 22);
+            int w = Math.Max(230, Math.Min(330, CenterX * 2 - 150));
+            int y = Feet + Pixel * 9;
+            launch.SetBounds(CenterX - w / 2, y, w, 70);
+            direct.SetBounds(CenterX - w / 2, y + 76, w, 32);
         }
 
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
+            if (Width < 10 || Height < 10)
+            {
+                return;
+            }
+            PaintScene();
             PositionControls();
-            Invalidate();
+            Invalidate(true);
         }
 
-        public HeroPanel()
+        // ---------- Zeichnen ----------
+
+        /// <summary>Malt die Landschaft einmal, danach wird nur noch das fertige Bild gezeigt.</summary>
+        private void PaintScene()
         {
-            DoubleBuffered = true;
-            BackColor = Color.FromArgb(14, 9, 22);
-            Figure.Render(figureImage, time);
-            timer.Tick += (s, e) =>
+            int p = Pixel;
+            int w = (Width + p - 1) / p;
+            int h = (Height + p - 1) / p;
+            int[] pixels = Scene.Paint(w, h, CenterX / p, Feet / p, Theme.Accent.ToArgb());
+            using (var small = new Bitmap(w, h, PixelFormat.Format32bppRgb))
             {
-                // Nur bewegen, wenn man hinschaut. So kostet es beim Spielen keine Leistung.
-                if (Visible && Form.ActiveForm != null)
+                BitmapData data = small.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+                try
                 {
-                    time += 1F;
-                    Figure.Render(figureImage, time);
-                    Invalidate();
+                    Marshal.Copy(pixels, 0, data.Scan0, pixels.Length);
                 }
-            };
-            timer.Start();
+                finally
+                {
+                    small.UnlockBits(data);
+                }
+                if (scene != null)
+                {
+                    scene.Dispose();
+                }
+                scene = new Bitmap(Width, Height, PixelFormat.Format32bppPArgb);
+                using (Graphics g = Graphics.FromImage(scene))
+                {
+                    Theme.DrawPixels(g, small, new Rectangle(0, 0, w * p, h * p), new Rectangle(0, 0, w, h));
+                }
+            }
+            DrawFigure();
+        }
+
+        private void DrawFigure()
+        {
+            // Im Vollbild halb so fein, sonst wird das Bewegen zu teuer.
+            float zoom = Pixel > 4 ? Pixel / 4F : Pixel / 2F;
+            if (figureImage == null || figureImage.Width != (int)(Avatar.Width * zoom))
+            {
+                if (figureImage != null)
+                {
+                    figureImage.Dispose();
+                }
+                figureImage = Avatar.NewImage(zoom);
+            }
+            Figure.Render(figureImage, time);
         }
 
         public void Redraw()
         {
-            Figure.Render(figureImage, time);
+            DrawFigure();
             Invalidate();
         }
 
@@ -465,194 +587,112 @@ namespace NxLauncher
             if (disposing)
             {
                 timer.Dispose();
-                figureImage.Dispose();
+                if (scene != null)
+                {
+                    scene.Dispose();
+                    scene = null;
+                }
+                if (figureImage != null)
+                {
+                    figureImage.Dispose();
+                    figureImage = null;
+                }
             }
             base.Dispose(disposing);
+        }
+
+        public void PaintBackdrop(Graphics g)
+        {
+            if (scene != null)
+            {
+                g.DrawImage(scene, new Rectangle(0, 0, scene.Width, scene.Height), 0, 0, scene.Width, scene.Height, GraphicsUnit.Pixel);
+            }
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            // Die Landschaft deckt alles ab.
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var bg = new LinearGradientBrush(new Rectangle(0, 0, Width, Math.Max(1, Height)),
-                Color.FromArgb(34, 20, 56), Color.FromArgb(7, 5, 14), 90F))
+            if (scene == null)
             {
-                g.FillRectangle(bg, 0, 0, Width, Height);
+                g.Clear(BackColor);
+                return;
             }
-            DrawHorizonGlow(g);
-            DrawGrid(g);
-            DrawStars(g);
-            DrawStage(g);
-            DrawReflection(g);
-            Theme.DrawPixels(g, figureImage, FigureArea, new Rectangle(0, 0, Avatar.Width, Avatar.Height));
-            DrawSnow(g);
+            PaintBackdrop(g);
+            DrawSnow(g, 0, Flakes * 2 / 3, 1);
+            DrawShadow(g);
+            Theme.DrawPixels(g, figureImage, FigureArea, new Rectangle(0, 0, figureImage.Width, figureImage.Height));
+            DrawSnow(g, Flakes * 2 / 3, Flakes, 2);
             DrawName(g);
+            DrawInfo(g);
             base.OnPaint(e);
         }
 
-        private float Horizon { get { return Height * 0.46F; } }
-
-        /// <summary>Weicher Lichtschein am Horizont, damit der Boden lebt.</summary>
-        private void DrawHorizonGlow(Graphics g)
+        /// <summary>Eckige Flocken im Raster der Landschaft. Die hinteren sind kleiner und langsamer.</summary>
+        private void DrawSnow(Graphics g, int from, int to, int size)
         {
-            var rect = new Rectangle(CenterX - Width, (int)(Horizon - Height * 0.34F), Width * 2, (int)(Height * 0.5F));
-            using (var path = new GraphicsPath())
+            int p = Pixel;
+            using (var brush = new SolidBrush(Color.FromArgb(size == 1 ? 120 : 190, 240, 240, 255)))
             {
-                path.AddEllipse(rect);
-                using (var glow = new PathGradientBrush(path))
+                for (int i = from; i < to; i++)
                 {
-                    glow.CenterColor = Color.FromArgb(95, Theme.Accent);
-                    glow.SurroundColors = new[] { Color.FromArgb(0, Theme.Accent) };
-                    g.FillPath(glow, path);
+                    float fall = (snow[i * 4 + 1] + time * (0.0016F + 0.0016F * snow[i * 4 + 2]) * size) % 1F;
+                    float x = snow[i * 4] * Width + (float)Math.Sin(time * 0.03F + snow[i * 4 + 3] * 6.28F) * p * 4;
+                    int s = size == 1 ? p : p + p / 2;
+                    g.FillRectangle(brush, (int)(x / p) * p, (int)(fall * Feet / p) * p, s, s);
                 }
             }
         }
 
-        /// <summary>Leuchtender Boden mit Fluchtpunkt und heller Horizontlinie.</summary>
-        private void DrawGrid(Graphics g)
+        private void DrawShadow(Graphics g)
         {
-            float vx = CenterX;
-            float horizon = Horizon;
-            // Bodenlinien laufen langsam auf einen zu, das gibt Bewegung.
-            float shift = (time * 0.014F) % 1F;
-            using (var pen = new Pen(Color.FromArgb(70, Theme.Accent), 1F))
+            int p = Pixel;
+            using (var brush = new SolidBrush(Color.FromArgb(70, 30, 16, 60)))
             {
-                for (int i = -10; i <= 10; i++)
-                {
-                    float bottomX = vx + i * (Width * 0.16F);
-                    pen.Color = Color.FromArgb(i == 0 ? 120 : 70, Theme.Accent);
-                    g.DrawLine(pen, vx, horizon, bottomX, Height);
-                }
-                for (int k = 0; k <= 11; k++)
-                {
-                    float t = (k + shift) / 11F;
-                    if (t <= 0F || t > 1F)
-                    {
-                        continue;
-                    }
-                    float y = horizon + (Height - horizon) * (t * t);
-                    pen.Color = Color.FromArgb((int)(18 + 80 * t), Theme.Accent);
-                    g.DrawLine(pen, vx - Width * t, y, vx + Width * t, y);
-                }
-            }
-            using (var line = new Pen(Color.FromArgb(150, Theme.Mix(Theme.Accent, Color.White, 0.5F)), 2F))
-            {
-                g.DrawLine(line, vx - Width * 0.5F, horizon, vx + Width * 0.5F, horizon);
-            }
-        }
-
-        private void DrawStars(Graphics g)
-        {
-            for (int i = 0; i < stars.Length; i += 4)
-            {
-                float cx = stars[i] * Width;
-                float cy = stars[i + 1] * Height;
-                float r = stars[i + 2];
-                // Funkeln: Helligkeit wandert langsam auf und ab.
-                float twinkle = 0.35F + 0.45F * (float)(0.5 + 0.5 * Math.Sin(time * 0.08 + stars[i + 3]));
-                int a = (int)(twinkle * 255);
-                using (var brush = new SolidBrush(Color.FromArgb(a, 236, 232, 247)))
-                {
-                    g.FillPolygon(brush, new[]
-                    {
-                        new PointF(cx, cy - r * 2), new PointF(cx + r, cy),
-                        new PointF(cx, cy + r * 2), new PointF(cx - r, cy)
-                    });
-                }
-            }
-        }
-
-        private void DrawSnow(Graphics g)
-        {
-            for (int i = 0; i < snow.Length; i += 5)
-            {
-                float fall = (snow[i + 1] + time * snow[i + 3]) % 1F;
-                float cx = (snow[i] + (float)Math.Sin(time * 0.03 + snow[i + 4]) * 0.02F) * Width;
-                float cy = fall * Height;
-                float r = snow[i + 2];
-                int a = 90 + (int)(90 * (0.5 + 0.5 * Math.Sin(snow[i + 4])));
-                using (var brush = new SolidBrush(Color.FromArgb(a, 255, 255, 255)))
-                {
-                    g.FillEllipse(brush, cx - r, cy - r, r * 2, r * 2);
-                }
-            }
-        }
-
-        /// <summary>Gespiegelte, blasse Figur auf dem Boden.</summary>
-        private void DrawReflection(Graphics g)
-        {
-            int refH = (int)(FigH * 0.42F);
-            var dest = new[]
-            {
-                new Point(FigLeft, FigTop + FigH + refH),
-                new Point(FigLeft + FigW, FigTop + FigH + refH),
-                new Point(FigLeft, FigTop + FigH)
-            };
-            using (var attr = new ImageAttributes())
-            {
-                var matrix = new ColorMatrix { Matrix33 = 0.16F };
-                attr.SetColorMatrix(matrix);
-                InterpolationMode before = g.InterpolationMode;
-                g.InterpolationMode = InterpolationMode.NearestNeighbor;
-                g.PixelOffsetMode = PixelOffsetMode.Half;
-                g.DrawImage(figureImage, dest, new Rectangle(0, 0, Avatar.Width, Avatar.Height), GraphicsUnit.Pixel, attr);
-                g.InterpolationMode = before;
-            }
-        }
-
-        /// <summary>Runder Schein unter den Füßen.</summary>
-        private void DrawStage(Graphics g)
-        {
-            int w = (int)(FigW * 1.15F);
-            var rect = new Rectangle(CenterX - w / 2, FigTop + FigH - w / 6, w, w / 3);
-            using (var path = new GraphicsPath())
-            {
-                path.AddEllipse(rect);
-                using (var glow = new PathGradientBrush(path))
-                {
-                    glow.CenterColor = Color.FromArgb(160, Theme.Accent);
-                    glow.SurroundColors = new[] { Color.FromArgb(0, Theme.Accent) };
-                    g.FillPath(glow, path);
-                }
+                g.FillRectangle(brush, CenterX - p * 15, Feet - p * 2, p * 30, p);
+                g.FillRectangle(brush, CenterX - p * 18, Feet - p, p * 36, p * 2);
+                g.FillRectangle(brush, CenterX - p * 14, Feet + p, p * 28, p);
             }
         }
 
         private void DrawName(Graphics g)
         {
             string name = string.IsNullOrEmpty(Figure.Name) ? L.T("Spieler", "Player") : Figure.Name;
-            using (var font = new Font("Segoe UI", 15F, FontStyle.Bold))
+            using (var font = new Font("Segoe UI", 13F, FontStyle.Bold))
             {
-                Size size = TextRenderer.MeasureText(name, font);
-                int w = size.Width + 30;
-                int h = 34;
+                int text = TextRenderer.MeasureText(g, name, font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
+                int w = text + 43;
                 int x = CenterX - w / 2;
-                int y = FigTop - h - 6;
-                using (var path = Round(new Rectangle(x, y, w, h), 9))
-                using (var fill = new SolidBrush(Color.FromArgb(220, 16, 11, 24)))
-                using (var edge = new Pen(Color.FromArgb(120, Theme.Accent), 1.5F))
-                {
-                    g.FillPath(fill, path);
-                    g.DrawPath(edge, path);
-                }
-                TextRenderer.DrawText(g, name, font, new Rectangle(x + 8, y, w, h), Theme.Light,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                int y = Math.Max(10, FigureArea.Top + (int)(Figure.Top * Pixel / 2F) - 44);
+                Theme.Notch(g, Color.FromArgb(205, 14, 10, 22), new Rectangle(x, y, w, 32), 3);
                 using (var dot = new SolidBrush(Theme.Good))
                 {
-                    g.FillEllipse(dot, x + 12, y + h / 2 - 4, 8, 8);
+                    g.FillRectangle(dot, x + 13, y + 12, 9, 9);
                 }
+                TextRenderer.DrawText(g, name, font, new Rectangle(x + 30, y - 1, text + 6, 32), Theme.Light,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             }
         }
 
-        private static GraphicsPath Round(Rectangle r, int radius)
+        private void DrawInfo(Graphics g)
         {
-            var path = new GraphicsPath();
-            int d = radius * 2;
-            path.AddArc(r.X, r.Y, d, d, 180, 90);
-            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-            path.CloseFigure();
-            return path;
+            if (launch == null || info == "")
+            {
+                return;
+            }
+            using (var font = new Font("Segoe UI", 9F))
+            {
+                int w = TextRenderer.MeasureText(info, font).Width + 20;
+                int y = direct.Visible ? direct.Bottom + 6 : launch.Bottom + 10;
+                var area = new Rectangle(CenterX - w / 2, y, w, 24);
+                Theme.Notch(g, Color.FromArgb(150, 14, 10, 22), area, 3);
+                TextRenderer.DrawText(g, info, font, area, Theme.Mix(Theme.Light, Theme.Muted, 0.35F),
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            }
         }
     }
 }
