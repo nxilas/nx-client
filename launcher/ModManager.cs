@@ -269,6 +269,32 @@ namespace NxLauncher
             return mod;
         }
 
+        /// <summary>Kennungen von Mods, die diese Mod braucht. Was immer da ist, steht nicht in der Liste.</summary>
+        public static List<string> Needs(string file)
+        {
+            var needs = new List<string>();
+            try
+            {
+                using (ZipArchive zip = ZipFile.OpenRead(file))
+                using (var reader = new StreamReader(zip.GetEntry("fabric.mod.json").Open(), Encoding.UTF8))
+                {
+                    object value;
+                    var root = Json().Deserialize<Dictionary<string, object>>(reader.ReadToEnd());
+                    var depends = root.TryGetValue("depends", out value) ? value as Dictionary<string, object> : null;
+                    if (depends != null)
+                    {
+                        needs.AddRange(depends.Keys.Where(id => id != "minecraft" && id != "java" && id != "fabricloader"
+                            && id != "mixinextras" && id != "fabric" && !id.StartsWith("fabric-", StringComparison.Ordinal)));
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // Nur ein Hinweis, darf das Einbauen nicht stören.
+            }
+            return needs;
+        }
+
         private static string Text(Dictionary<string, object> values, string key)
         {
             object value;

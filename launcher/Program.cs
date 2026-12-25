@@ -53,6 +53,7 @@ namespace NxLauncher
                     {
                         throw new InvalidOperationException("Das Test-Ressourcenpaket wurde nicht installiert.");
                     }
+                    CurseForge.Check(args[1], new Prism(Path.Combine(args[1], "prism")).GameDir);
                     // Eigenes Cape und Skin-Prüfung mit einem eingebauten Bild ausprobieren.
                     byte[] skin = Images.BuiltIn("skins")[0].Data;
                     Images.CheckSkin(skin);

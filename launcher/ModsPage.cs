@@ -73,6 +73,10 @@ namespace NxLauncher
         private bool adding;
         private int page;
         private int request;
+        private readonly CurseForge curse = new CurseForge(CurseForge.Downloads());
+        private readonly Button curseButton;
+        private readonly Timer watch = new Timer { Interval = 1200 };
+        private bool collecting;
 
         public ModsPage(Func<string> gameDir, Action<string> status)
         {
@@ -99,6 +103,11 @@ namespace NxLauncher
             Button import = Theme.Button(L.T("Datei wählen", "Choose file"), Theme.Row, 556, 16, 120, 34);
             import.Click += async (s, e) => await Import();
             Controls.Add(import);
+            curseButton = Theme.Button("CurseForge", Theme.Row, 430, 16, 120, 34);
+            curseButton.Click += (s, e) => OpenCurseForge();
+            Controls.Add(curseButton);
+            watch.Tick += async (s, e) => await Collect();
+            Disposed += (s, e) => watch.Dispose();
             Button open = Theme.Button(L.T("Ordner", "Folder"), Theme.Row, 682, 16, 122, 34);
             open.Click += (s, e) =>
             {
@@ -185,6 +194,7 @@ namespace NxLauncher
             Controls.Add(pageText);
 
             Stretch.Add(import, moveX: true);
+            Stretch.Add(curseButton, moveX: true);
             Stretch.Add(open, moveX: true);
             Stretch.Add(field, growX: true);
             Stretch.Add(sort, moveX: true);
@@ -395,6 +405,90 @@ namespace NxLauncher
             {
                 picture.Image = icon;
             }
+        }
+
+        /// <summary>Öffnet CurseForge im Browser und sammelt ab jetzt ein, was dort geladen wird.</summary>
+        private void OpenCurseForge()
+        {
+            curse.Start();
+            watch.Start();
+            curseButton.BackColor = Theme.DarkAccent;
+            System.Diagnostics.Process.Start(CurseForge.Page(kind, search.Text.Trim()));
+            status(L.T("Klick auf CurseForge auf Download. Der Launcher baut die Datei dann von selbst ein.",
+                "Click Download on CurseForge. The launcher then adds the file by itself."));
+        }
+
+        private async Task Collect()
+        {
+            if (!curse.Active)
+            {
+                watch.Stop();
+                curseButton.BackColor = Theme.Row;
+                return;
+            }
+            if (collecting)
+            {
+                // Es wartet gerade noch eine Nachfrage auf Antwort.
+                return;
+            }
+            collecting = true;
+            try
+            {
+                foreach (string file in curse.Scan())
+                {
+                    await Collect(file);
+                }
+            }
+            catch (Exception ex)
+            {
+                status(Explain(ex));
+            }
+            finally
+            {
+                collecting = false;
+            }
+        }
+
+        private async Task Collect(string file)
+        {
+            string name = Path.GetFileName(file);
+            ContentKind? found = CurseForge.KindOf(file);
+            bool sure = CurseForge.IsFrom(file);
+            if (found == null)
+            {
+                if (sure)
+                {
+                    status(name + L.T(" passt nicht. Nimm auf CurseForge die Datei für Fabric ", " does not fit. Pick the file for Fabric ") + Installer.Game + ".");
+                }
+                return;
+            }
+            if (!sure && MessageBox.Show(FindForm(), name + L.T(" wurde gerade geladen, aber nicht sicher von CurseForge. Trotzdem einbauen?",
+                    " was just downloaded, but not clearly from CurseForge. Add it anyway?"), "Nx Launcher",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
+            var manager = new ModManager(gameDir(), found.Value);
+            bool ready = true;
+            if (!Try(() => ready = manager.Import(file)))
+            {
+                return;
+            }
+            string text = name + (ready ? L.T(" ist drin. Gilt ab dem nächsten Start.", " was added. Applies from the next start.")
+                : L.T(" wird eingebaut, wenn du das Spiel neu startest.", " will be added when you restart the game."));
+            if (found == ContentKind.Mod)
+            {
+                var have = new HashSet<string>(manager.List().Select(m => m.Id));
+                List<string> missing = ModManager.Needs(file).Where(id => !have.Contains(id)).ToList();
+                if (missing.Count > 0)
+                {
+                    text += L.T(" Braucht vielleicht noch: ", " May also need: ") + string.Join(", ", missing);
+                }
+            }
+            status(text);
+            kind = found.Value;
+            search.Text = "";
+            await ShowInstalled();
         }
 
         private async Task Import()

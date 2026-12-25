@@ -51,5 +51,6 @@ Der Nx Client hat einen eigenen Ordner: `%appdata%\.nxclient`. Deine normalen We
 - **Shader:** im Nx Menü unter Shader. Neun eigene mit Schatten, Spiegelungen im Wasser, Sonnenstrahlen und eigenem Himmel, dazu bekannte Packs wie Complementary und BSL (lädt Iris und Sodium von Modrinth, danach einmal neu starten).
 - **Item-Designs:** im Nx Menü unter Farben, z. B. Galaxie, Lava oder Regenbogen, bewegt und pro Gegenstand wählbar.
 - **Low Fire:** Wenn du brennst, ist das Feuer nur unten im Bild.
+- **CurseForge:** im Launcher unter Mods. Öffnet die Webseite passend zum Spiel und baut ein, was du dort lädst.
 - **Partikel:** Totem, Totem-Animation, Raketen, Explosionen, Treffer und Tränke einzeln ausschalten.
 - **Bewegung und Kampf (nur in deiner eigenen Einzelspielerwelt):** Fliegen, Speed, Hoch springen, Kein Fallschaden, Unsterblich, Mehr Reichweite, Mace durch Netze, Schnell abbauen.
