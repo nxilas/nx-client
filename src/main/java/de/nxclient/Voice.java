@@ -3,7 +3,6 @@ package de.nxclient;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
@@ -15,10 +14,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -32,7 +29,7 @@ public final class Voice {
 
     private static Process process;
     private static boolean failed;
-    private static Map<String, Block> names = Map.of();
+    private static boolean started;
 
     private Voice() {
     }
@@ -58,22 +55,8 @@ public final class Voice {
     private static void start() {
         try {
             Path file = FabricLoader.getInstance().getConfigDir().resolve("nx-sprache.txt");
-            Map<String, Block> map = new HashMap<>();
-            List<String> lines = new ArrayList<>();
-            for (Block block : BuiltInRegistries.BLOCK) {
-                if (block == Blocks.AIR || block == Blocks.CAVE_AIR || block == Blocks.VOID_AIR) {
-                    continue;
-                }
-                String name = block.getName().getString().trim();
-                String key = name.toLowerCase(Locale.ROOT);
-                if (name.isEmpty() || name.length() > 60 || map.putIfAbsent(key, block) != null) {
-                    continue;
-                }
-                lines.add(name);
-            }
-            names = map;
             Files.createDirectories(file.getParent());
-            Files.write(file, lines, StandardCharsets.UTF_8);
+            Files.write(file, BlockNames.phrases(), StandardCharsets.UTF_8);
 
             try (InputStream in = Voice.class.getResourceAsStream("/assets/nxclient/listen.ps1")) {
                 String script = new String(in.readAllBytes(), StandardCharsets.UTF_8)
@@ -84,6 +67,7 @@ public final class Voice {
                         .redirectError(ProcessBuilder.Redirect.DISCARD).start();
                 p.getOutputStream().close();
                 process = p;
+                started = false;
                 Runtime.getRuntime().addShutdownHook(new Thread(p::destroy));
                 Thread reader = new Thread(() -> read(p), "Nx Sprache");
                 reader.setDaemon(true);
@@ -102,27 +86,60 @@ public final class Voice {
                 if (p != process || line.isBlank()) {
                     continue;
                 }
-                heard(new String(Base64.getDecoder().decode(line.trim()), StandardCharsets.UTF_8));
+                line(line.trim());
             }
         } catch (Exception e) {
             NxClient.LOGGER.debug("Sprachsteuerung beendet", e);
         }
+        // Ohne "OK" ist das Programm gleich wieder abgestürzt: dann fehlt wohl die Spracherkennung.
+        if (p == process && !started) {
+            failed = true;
+            process = null;
+            say(Lang.t("Sprache konnte nicht starten. Ist die Windows-Spracherkennung installiert?",
+                    "Voice could not start. Is Windows speech recognition installed?"));
+        }
+    }
+
+    private static void line(String line) {
+        if (line.startsWith("OK:")) {
+            started = true;
+            say(Lang.t("Ich höre zu (", "Listening (") + line.substring(3) + Lang.t("). Sag z. B. \"lösch Stein\".",
+                    "). Say e.g. \"clear stone\"."));
+        } else if (line.equals("ERR:erkennung") || line.equals("ERR:speech") || line.equals("ERR:grammatik")) {
+            say(Lang.t("Windows-Spracherkennung fehlt. Füge sie in den Windows-Einstellungen unter Sprache hinzu.",
+                    "Windows speech recognition is missing. Add it in Windows Settings under Speech."));
+        } else if (line.equals("ERR:mikro")) {
+            say(Lang.t("Kein Mikrofon gefunden. Schließ eins an und schalte das Modul neu ein.",
+                    "No microphone found. Connect one and switch the module off and on."));
+        } else if (line.startsWith("W:") || line.startsWith("H:")) {
+            heard(new String(Base64.getDecoder().decode(line.substring(2)), StandardCharsets.UTF_8), line.charAt(0) == 'W');
+        }
+    }
+
+    private static void say(String text) {
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(() -> {
+            if (mc.player != null) {
+                mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("[Nx] " + text), false);
+            }
+        });
     }
 
     /** Erkannter Satz, z. B. "lösch stein". Vorne die Auslöser abschneiden, der Rest ist der Block. */
-    private static void heard(String text) {
+    private static void heard(String text, boolean sure) {
         String[] words = text.toLowerCase(Locale.ROOT).trim().split("\\s+");
         int start = 0;
         while (start < words.length && TRIGGERS.contains(words[start])) {
             start++;
         }
-        if (start == 0 || start >= words.length) {
-            return;
-        }
-        String name = String.join(" ", java.util.Arrays.copyOfRange(words, start, words.length));
-        Block block = names.get(name);
-        if (block != null) {
+        String name = start < words.length ? String.join(" ", java.util.Arrays.copyOfRange(words, start, words.length)) : "";
+        Block block = name.isEmpty() ? null : BlockNames.resolve(name);
+        if (sure && block != null) {
             Minecraft.getInstance().execute(() -> ChunkClear.clear(block));
+        } else {
+            // Zeigt, dass das Zuhören geht, auch wenn der Name nicht sicher erkannt wurde.
+            say(Lang.t("Gehört: \"", "Heard: \"") + text + "\""
+                    + (block == null && !name.isEmpty() ? Lang.t(" (kein Block)", " (no block)") : Lang.t(" (undeutlich)", " (unclear)")));
         }
     }
 }

@@ -5,39 +5,44 @@ import net.minecraft.client.server.IntegratedServer;
 
 /** Schnellere Trichter, nur in der eigenen Einzelspielerwelt. Die Arbeit macht HopperBlockEntityMixin. */
 public final class HopperSpeed {
-    /** Normal sind 8 Ticks Pause pro Item. Ab 8x ist jeder Tick voll, darüber arbeitet der Trichter mehrmals pro Tick. */
-    private static final int[] FACTORS = {2, 4, 8, 64};
-    private static final int NORMAL_PAUSE = 8;
-    private static volatile int step = 1;
+    public static final int MIN = 1;
+    public static final int MAX = 1000;
+    /** Gewünschte Gegenstände pro Sekunde. Normal sind etwa 2 bis 3. */
+    private static volatile int perSec = 20;
 
     private HopperSpeed() {
     }
 
-    public static int step() {
-        return step;
+    public static int perSec() {
+        return perSec;
     }
 
-    public static void setStep(int value) {
-        step = Math.floorMod(value, FACTORS.length);
+    public static void setPerSec(int value) {
+        perSec = Math.max(MIN, Math.min(MAX, value));
     }
 
     public static String label() {
-        return FACTORS[step] + "x";
+        return perSec + "/s";
     }
 
-    private static int factor() {
+    private static boolean active() {
         IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
-        return Module.HOPPER.enabled && server != null && !server.isPublished() ? FACTORS[step] : 1;
+        return Module.HOPPER.enabled && server != null && !server.isPublished();
     }
 
-    /** Verkürzt die Pause nach einem Item. */
+    /** Pause in Ticks zwischen zwei Gegenständen. 20 Ticks sind eine Sekunde. */
     public static int pause(int ticks) {
-        int factor = factor();
-        return ticks <= 1 || factor == 1 ? ticks : Math.max(1, ticks / factor);
+        if (!active()) {
+            return ticks;
+        }
+        return perSec >= 20 ? 1 : Math.max(1, Math.round(20.0F / perSec));
     }
 
-    /** So oft darf ein Trichter in einem Tick zusätzlich arbeiten. */
+    /** So oft darf ein Trichter in einem Tick zusätzlich arbeiten, für mehr als 20 pro Sekunde. */
     public static int extraRuns() {
-        return Math.max(1, factor() / NORMAL_PAUSE) - 1;
+        if (!active() || perSec <= 20) {
+            return 0;
+        }
+        return (int) Math.ceil(perSec / 20.0) - 1;
     }
 }

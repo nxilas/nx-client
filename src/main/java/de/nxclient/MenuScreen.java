@@ -462,8 +462,8 @@ public class MenuScreen extends Screen {
             Music.place = (Music.place + 1) % 3;
             Config.save();
         } else if (onExtra && m == Module.HOPPER) {
-            HopperSpeed.setStep(HopperSpeed.step() + 1);
-            Config.save();
+            Ui.click();
+            Minecraft.getInstance().setScreen(new HopperScreen(this));
         } else if (onExtra) {
             Keys.choose(key(m));
         } else {

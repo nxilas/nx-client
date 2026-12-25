@@ -1,12 +1,9 @@
 package de.nxclient;
 
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -17,7 +14,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
-import java.util.Locale;
 
 /**
  * Block-Entferner für die eigene Welt: tippt man einen Blocknamen in den Chat, verschwinden alle diese Blöcke im
@@ -37,6 +33,16 @@ public final class ChunkClear {
 
     /** false bricht das Senden ab: Dann war es ein Befehl zum Löschen und keine normale Nachricht. */
     private static boolean onChat(String message) {
+        try {
+            return handle(message);
+        } catch (Throwable error) {
+            // Lieber die Nachricht normal senden als den Chat blockieren.
+            NxClient.LOGGER.warn("Block-Entferner übersprungen", error);
+            return true;
+        }
+    }
+
+    private static boolean handle(String message) {
         Minecraft mc = Minecraft.getInstance();
         if (!Module.CLEAR.enabled) {
             return true;
@@ -63,14 +69,9 @@ public final class ChunkClear {
                 return false;
             }
         } else {
-            String name = text.toLowerCase(Locale.ROOT).replace(' ', '_');
-            try {
-                block = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, name, false).blockState().getBlock();
-            } catch (CommandSyntaxException notABlock) {
+            block = BlockNames.resolve(text);
+            if (block == null || block == Blocks.AIR) {
                 // Kein Blockname: als ganz normale Nachricht weiterschicken.
-                return true;
-            }
-            if (block == Blocks.AIR) {
                 return true;
             }
         }
