@@ -193,6 +193,7 @@ public class MenuScreen extends Screen {
             case REACH -> Items.DIAMOND_SPEAR;
             case MACE -> Items.COBWEB;
             case BREAK -> Items.DIAMOND_PICKAXE;
+            case CLEAR -> Items.TNT_MINECART;
             case HOPPER -> Items.HOPPER;
         };
     }
