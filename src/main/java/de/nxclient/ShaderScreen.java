@@ -49,6 +49,9 @@ public class ShaderScreen extends Screen {
         if (!ShaderPacks.message().isEmpty()) {
             return ShaderPacks.message();
         }
+        if (Minecraft.getInstance().level == null) {
+            return Lang.t("Geh in eine Welt, dann siehst du den Shader sofort.", "Join a world to see the shader right away.");
+        }
         return ShaderPacks.irisLoaded() ? "" : Lang.t("Packs laden beim ersten Mal auch Iris und Sodium von Modrinth.",
                 "Packs also download Iris and Sodium from Modrinth the first time.");
     }
@@ -84,9 +87,9 @@ public class ShaderScreen extends Screen {
         int x = left();
         Ui.panel(g, x, 8, W, this.height - 16);
         g.drawString(this.font, "Shader", x + 10, 18, Ui.TEXT, true);
-        String hint = Minecraft.getInstance().level == null ? Lang.t("Wirkt in der Welt", "Works in a world")
-                : Lang.t("Live-Vorschau", "Live preview");
-        g.drawString(this.font, hint, x + W - 10 - this.font.width(hint), 18, Ui.MUTED, false);
+        String label = Lang.t("Qualität: ", "Quality: ") + Shaders.qualityName();
+        int qw = this.font.width(label) + 14;
+        Ui.button(g, label, x + W - 8 - qw, 14, qw, 16, Ui.inside(mouseX, mouseY, x + W - 8 - qw, 14, qw, 16));
 
         int ly = listY();
         boolean inList = Ui.inside(mouseX, mouseY, x, ly, W, listH());
@@ -157,6 +160,12 @@ public class ShaderScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        int qw = this.font.width(Lang.t("Qualität: ", "Quality: ") + Shaders.qualityName()) + 14;
+        if (event.button() == 0 && Ui.inside(event.x(), event.y(), left() + W - 8 - qw, 14, qw, 16)) {
+            Shaders.nextQuality();
+            Ui.click();
+            return true;
+        }
         if (event.button() != 0 || !Ui.inside(event.x(), event.y(), left(), listY(), W, listH())) {
             return false;
         }

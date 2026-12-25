@@ -2,6 +2,6 @@
   "required": true,
   "package": "de.nxclient.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["AbstractClientPlayerMixin", "AvatarRendererMixin", "DebugRendererMixin", "GameRendererAccessor", "GameRendererMixin", "HumanoidModelMixin", "ItemMixin", "ItemStackMixin", "LightTextureMixin", "MinecraftMixin", "OptionInstanceMixin", "ParticleEngineMixin", "WingsLayerMixin"],
+  "client": ["AbstractClientPlayerMixin", "AvatarRendererMixin", "DebugRendererMixin", "GameRendererAccessor", "GameRendererMixin", "HumanoidModelMixin", "ItemMixin", "ItemStackMixin", "LevelRendererMixin", "LightTextureMixin", "MinecraftMixin", "OptionInstanceMixin", "ParticleEngineMixin", "PostChainAccessor", "PostPassAccessor", "WingsLayerMixin"],
   "injectors": { "defaultRequire": 0 }
 }

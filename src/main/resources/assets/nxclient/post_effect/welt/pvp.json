@@ -1,0 +1,192 @@
+{
+ "targets": {
+  "licht": {},
+  "swap": {}
+ },
+ "passes": [
+  {
+   "vertex_shader": "minecraft:core/screenquad",
+   "fragment_shader": "nxclient:post/licht",
+   "inputs": [
+    {
+     "sampler_name": "Depth",
+     "target": "minecraft:main",
+     "use_depth_buffer": true
+    }
+   ],
+   "output": "licht",
+   "uniforms": {
+    "NxFrame": [
+     {
+      "name": "Dummy",
+      "type": "vec4",
+      "value": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "NxLook": [
+     {
+      "name": "Light",
+      "type": "vec4",
+      "value": [
+       0.55,
+       0.0,
+       0.55,
+       0.0
+      ]
+     },
+     {
+      "name": "Scene",
+      "type": "vec4",
+      "value": [
+       0.0,
+       0.0,
+       0.15,
+       0.0
+      ]
+     },
+     {
+      "name": "Tint",
+      "type": "vec4",
+      "value": [
+       1.0,
+       1.0,
+       1.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "vertex_shader": "minecraft:core/screenquad",
+   "fragment_shader": "nxclient:post/welt",
+   "inputs": [
+    {
+     "sampler_name": "In",
+     "target": "minecraft:main",
+     "bilinear": true
+    },
+    {
+     "sampler_name": "Depth",
+     "target": "minecraft:main",
+     "use_depth_buffer": true
+    },
+    {
+     "sampler_name": "Licht",
+     "target": "licht",
+     "bilinear": true
+    }
+   ],
+   "output": "swap",
+   "uniforms": {
+    "NxFrame": [
+     {
+      "name": "Dummy",
+      "type": "vec4",
+      "value": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "NxLook": [
+     {
+      "name": "Light",
+      "type": "vec4",
+      "value": [
+       0.55,
+       0.0,
+       0.55,
+       0.0
+      ]
+     },
+     {
+      "name": "Scene",
+      "type": "vec4",
+      "value": [
+       0.0,
+       0.0,
+       0.15,
+       0.0
+      ]
+     },
+     {
+      "name": "Tint",
+      "type": "vec4",
+      "value": [
+       1.0,
+       1.0,
+       1.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "vertex_shader": "minecraft:core/screenquad",
+   "fragment_shader": "nxclient:post/glanz",
+   "inputs": [
+    {
+     "sampler_name": "In",
+     "target": "swap",
+     "bilinear": true
+    }
+   ],
+   "output": "minecraft:main",
+   "uniforms": {
+    "NxFrame": [
+     {
+      "name": "Dummy",
+      "type": "vec4",
+      "value": [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "NxLook": [
+     {
+      "name": "Light",
+      "type": "vec4",
+      "value": [
+       0.55,
+       0.0,
+       0.55,
+       0.0
+      ]
+     },
+     {
+      "name": "Scene",
+      "type": "vec4",
+      "value": [
+       0.0,
+       0.0,
+       0.15,
+       0.0
+      ]
+     },
+     {
+      "name": "Tint",
+      "type": "vec4",
+      "value": [
+       1.0,
+       1.0,
+       1.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -59,53 +59,41 @@ float grain() {
     return fract(sin(dot(gl_FragCoord.xy + fract(GameTime * 1200.0) * 91.7, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
 }
 
-float edges() {
-    vec2 t = 1.2 / InSize;
-    float a = dot(at(texCoord + vec2(-t.x, -t.y)), LUMA);
-    float b = dot(at(texCoord + vec2(t.x, -t.y)), LUMA);
-    float c = dot(at(texCoord + vec2(-t.x, t.y)), LUMA);
-    float d = dot(at(texCoord + vec2(t.x, t.y)), LUMA);
-    return length(vec2(a - d, b - c));
-}
-
 void main() {
     vec3 base = at(texCoord);
     vec3 c = base;
     int style = int(Style + 0.5);
 
+    // Licht, Wasser und Himmel sind hier schon fertig, es fehlt nur noch die Farbstimmung. Sie gilt auch für die Hand.
     if (style == 0) {
-        // Kräftig
+        // PvP: scharf und klar
         vec2 t = 1.0 / InSize;
         vec3 around = (at(texCoord + vec2(t.x, 0.0)) + at(texCoord - vec2(t.x, 0.0)) + at(texCoord + vec2(0.0, t.y)) + at(texCoord - vec2(0.0, t.y))) * 0.25;
-        c = clamp(c + (c - around) * 0.45, 0.0, 1.0);
-        c = contrast(saturate3(c, 1.38), 1.10);
+        c = clamp(c + (c - around) * 0.4, 0.0, 1.0);
+        c = contrast(saturate3(c, 1.22), 1.06);
     } else if (style == 1) {
-        // Leuchten
-        c = contrast(saturate3(c, 1.14), 1.05);
-        c = 1.0 - (1.0 - c) * (1.0 - gather(34.0, 0.76) * 0.62);
+        // Realistisch
+        c = contrast(saturate3(c, 1.08), 1.03) * vignette(0.12);
     } else if (style == 2) {
         // Kino
         float l = dot(c, LUMA);
-        c = mix(c, c * mix(vec3(0.72, 1.00, 1.16), vec3(1.18, 1.02, 0.80), smoothstep(0.15, 0.75, l)), 0.85);
-        c = contrast(saturate3(c, 1.05), 1.14) * vignette(0.55) + grain() * 0.025;
+        c *= mix(vec3(0.80, 0.98, 1.12), vec3(1.10, 1.01, 0.88), smoothstep(0.12, 0.70, l));
+        c = contrast(saturate3(c, 0.98), 1.10) * vignette(0.42) + grain() * 0.018;
     } else if (style == 3) {
-        // Lila Nacht
+        // Lila Traumwelt
         float l = dot(c, LUMA);
-        vec3 night = mix(vec3(0.05, 0.02, 0.12), vec3(0.80, 0.62, 1.10), pow(l, 1.15));
-        c = mix(c * vec3(0.72, 0.60, 0.98), night, 0.55);
-        c = (c + gather(30.0, 0.66) * vec3(0.55, 0.35, 0.75)) * vignette(0.45);
+        c = mix(c, c * mix(vec3(0.92, 0.80, 1.14), vec3(1.04, 0.97, 1.05), smoothstep(0.1, 0.8, l)), 0.75);
+        c = saturate3(c, 1.16) * vignette(0.25);
     } else if (style == 4) {
         // Traum
-        vec3 soft = gather(20.0, -0.3);
-        c = mix(c, 1.0 - (1.0 - c) * (1.0 - soft * 0.62), 0.8);
-        c = mix(saturate3(c, 1.08), vec3(1.0, 0.86, 0.94), 0.12);
+        vec3 soft = gather(16.0, -0.3);
+        c = mix(c, 1.0 - (1.0 - c) * (1.0 - soft * 0.38), 0.7);
+        c = mix(saturate3(c, 1.10), vec3(1.0, 0.88, 0.95), 0.07);
     } else if (style == 5) {
         // Comic
-        c = saturate3(c, 1.45);
+        c = saturate3(c, 1.35);
         float l = max(dot(c, LUMA), 0.001);
-        float steps = floor(l * 8.0 + 0.5) / 8.0;
-        c = clamp(c * mix(1.0, (steps + 0.03) / l, 0.6), 0.0, 1.0);
-        c *= 1.0 - smoothstep(0.17, 0.36, edges()) * 0.85;
+        c = clamp(c * mix(1.0, (floor(l * 9.0 + 0.5) / 9.0 + 0.02) / l, 0.55), 0.0, 1.0);
     } else if (style == 6) {
         // Schwarz-Weiß
         c = contrast(vec3(dot(c, vec3(0.36, 0.52, 0.12))), 1.28) * vignette(0.5) + grain() * 0.045;
@@ -119,12 +107,10 @@ void main() {
         c *= 0.88 + 0.12 * step(0.5, fract(texCoord.y * grid.y * 0.5));
         c *= vignette(0.45) * 1.08;
     } else {
-        // Sonnenuntergang
+        // Goldene Stunde
         float l = dot(c, LUMA);
-        c *= mix(vec3(0.88, 0.70, 0.98), vec3(1.24, 1.00, 0.70), smoothstep(0.05, 0.7, l));
-        c = contrast(saturate3(c, 1.12), 1.06);
-        c = 1.0 - (1.0 - clamp(c, 0.0, 1.0)) * (1.0 - gather(32.0, 0.70) * vec3(0.62, 0.40, 0.20));
-        c *= vignette(0.25);
+        c *= mix(vec3(0.98, 0.90, 0.94), vec3(1.06, 1.00, 0.88), smoothstep(0.05, 0.7, l));
+        c = contrast(saturate3(c, 1.12), 1.04) * vignette(0.18);
     }
     fragColor = vec4(mix(base, clamp(c, 0.0, 1.0), Power), 1.0);
 }
