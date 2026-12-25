@@ -1,6 +1,5 @@
 package de.nxclient;
 
-import de.nxclient.builder.AutoBuilder;
 import de.nxclient.cosmetic.Cosmetics;
 import de.nxclient.cosmetic.CosmeticsLayer;
 import de.nxclient.cosmetic.Dances;
@@ -53,8 +52,6 @@ public class NxClient implements ClientModInitializer {
         });
         MaceThroughWeb.register();
         ShulkerTooltip.register();
-        AutoBuilder.register();
-        ChunkClear.register();
         LOGGER.info("Nx Client geladen");
     }
 
@@ -77,7 +74,6 @@ public class NxClient implements ClientModInitializer {
         SkinUpload.tick(mc);
         QuickJoin.tick(mc);
         SoloCheats.tick(mc);
-        Voice.tick(mc);
         Shaders.tick(mc);
     }
 

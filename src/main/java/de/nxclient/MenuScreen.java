@@ -1,6 +1,5 @@
 package de.nxclient;
 
-import de.nxclient.builder.BuildScreen;
 import de.nxclient.cosmetic.CosmeticsScreen;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -193,7 +192,6 @@ public class MenuScreen extends Screen {
             case REACH -> Items.DIAMOND_SPEAR;
             case MACE -> Items.COBWEB;
             case BREAK -> Items.DIAMOND_PICKAXE;
-            case CLEAR -> Items.TNT_MINECART;
             case HOPPER -> Items.HOPPER;
         };
     }
@@ -335,11 +333,11 @@ public class MenuScreen extends Screen {
         int count = Module.Category.values().length;
         return i == 0 ? Lang.t("Alle", "All") : i <= count ? Module.Category.values()[i - 1].title()
                 : i == count + 1 ? Lang.t("Farben", "Colors") : i == count + 2 ? Lang.t("Fadenkreuz", "Crosshair")
-                : i == count + 3 ? "Shader" : i == count + 4 ? Lang.t("Bauen", "Build") : Lang.t("Kosmetik", "Cosmetics");
+                : i == count + 3 ? "Shader" : Lang.t("Kosmetik", "Cosmetics");
     }
 
     private static int sideCount() {
-        return Module.Category.values().length + 6;
+        return Module.Category.values().length + 5;
     }
 
     private void sidebar(GuiGraphics g, int mouseX, int mouseY) {
@@ -419,8 +417,7 @@ public class MenuScreen extends Screen {
             if (i > categories) {
                 open(i == categories + 1 ? new PaintScreen(this)
                         : i == categories + 2 ? new CrosshairScreen(this)
-                        : i == categories + 3 ? new ShaderScreen(this)
-                        : i == categories + 4 ? new BuildScreen(this) : new CosmeticsScreen(this));
+                        : i == categories + 3 ? new ShaderScreen(this) : new CosmeticsScreen(this));
                 return true;
             }
             tab = i == 0 ? null : Module.Category.values()[i - 1];

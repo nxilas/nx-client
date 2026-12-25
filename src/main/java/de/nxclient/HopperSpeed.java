@@ -27,7 +27,7 @@ public final class HopperSpeed {
 
     private static boolean active() {
         IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
-        return Module.HOPPER.enabled && server != null && !server.isPublished();
+        return Module.HOPPER.enabled && server != null;
     }
 
     /** Pause in Ticks zwischen zwei Gegenständen. 20 Ticks sind eine Sekunde. */
