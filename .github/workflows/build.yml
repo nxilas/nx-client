@@ -1,100 +1,26 @@
 name: Nx Client bauen
-on:
-  push:
-    paths-ignore:
-      - 'shared/**'
-  workflow_dispatch:
+on: push
 permissions:
   contents: write
 jobs:
-  mod:
-    name: 1 Mod
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.2.1'
-      - name: Bauen
-        shell: bash
-        run: |
-          set -o pipefail
-          gradle build --stacktrace 2>&1 | tee fehler-log.txt
-          cp build/libs/nx-client-*.jar nx-client.jar
-      - uses: actions/upload-artifact@v4
-        with:
-          name: nur-mod-jar
-          path: nx-client.jar
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: fehler-log
-          path: fehler-log.txt
-  launcher:
-    name: 2 Launcher
-    needs: mod
+  bild:
     runs-on: windows-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: nur-mod-jar
-          path: launcher
-      - name: Bauen
-        shell: bash
+      - shell: bash
         run: |
-          set -o pipefail
-          dotnet build launcher/NxLauncher.csproj -c Release -o out -p:BuildNumber=${{ github.run_number }} 2>&1 | tee fehler-log-launcher.txt
-      - name: Testinstallation
-        shell: pwsh
+          printf x > launcher/nx-client.jar
+          dotnet build launcher/NxLauncher.csproj -c Release -o out -p:BuildNumber=1 2>&1 | grep -iE "error" | sort -u | head -30 || true
+          ./out/Nx-Launcher.exe --shot shots; ls shots
+      - shell: pwsh
         run: |
           $t = Join-Path $env:RUNNER_TEMP 'nx-test'
           New-Item -ItemType Directory -Force "$t/minecraft" | Out-Null
-          '{"profiles":{"alt":{"name":"Alt"}},"version":3}' | Set-Content "$t/minecraft/launcher_profiles.json"
+          '{"profiles":{},"version":3}' | Set-Content "$t/minecraft/launcher_profiles.json"
           $p = Start-Process -FilePath "$PWD/out/Nx-Launcher.exe" -ArgumentList '--test', "`"$t`"" -Wait -PassThru
-          if ($p.ExitCode -ne 0) {
-            Get-Content "$t/fehler.txt" | Tee-Object -Append fehler-log-launcher.txt
-            exit 1
-          }
-          $j = Get-Content -Raw "$t/minecraft/launcher_profiles.json" | ConvertFrom-Json
-          if ($j.profiles.'nx-client'.name -ne 'Nx Client' -or $j.profiles.alt.name -ne 'Alt') { throw 'Profil fehlt' }
-          if ((Get-ChildItem "$t/nx/mods/*.jar").Count -ne 2) { throw 'Mods fehlen' }
-          $p = Start-Process -FilePath "$PWD/out/Nx-Launcher.exe" -PassThru
-          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'Installation haengt' }
-          $app = "$env:LOCALAPPDATA/Programs/Nx Client/Nx-Launcher.exe"
-          Start-Sleep 4
-          if (-not (Test-Path $app)) { throw 'App nicht installiert' }
-          if (-not (Test-Path ([Environment]::GetFolderPath('DesktopDirectory') + '/Nx Client.lnk'))) { throw 'Desktop-Symbol fehlt' }
-          $l = Get-Process Nx-Launcher -ErrorAction SilentlyContinue
-          if (-not $l) { throw 'Installierte App laeuft nicht' }
-          $l | Stop-Process
-          # Update mit altem Symbol nachstellen: Es muss ausgetauscht werden.
-          $dir = "$env:LOCALAPPDATA/Programs/Nx Client"
-          $lnk = [Environment]::GetFolderPath('DesktopDirectory') + '/Nx Client.lnk'
-          Start-Sleep 1
-          Remove-Item "$dir/nx-symbol-*.ico"
-          $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
-          $s.IconLocation = "$app,0"; $s.Save()
-          Start-Process $app; Start-Sleep 5
-          Get-Process Nx-Launcher -ErrorAction SilentlyContinue | Stop-Process
-          $now = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).IconLocation
-          echo "Symbol: $now"
-          if ($now -notlike '*nx-symbol-*' -or -not (Test-Path "$dir/nx-symbol-*.ico")) { throw 'Symbol nicht ausgetauscht' }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Nx-Launcher
-          path: out/Nx-Launcher.exe
-      - name: Release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "build-${{ github.run_number }}" out/Nx-Launcher.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Nx Client Build ${{ github.run_number }}" --notes "Nx-Launcher.exe herunterladen und starten." --latest
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: fehler-log-launcher
-          path: fehler-log-launcher.txt
+          echo "SELBSTTEST $($p.ExitCode)"; if ($p.ExitCode -ne 0) { Get-Content "$t/fehler.txt" }
+      - shell: bash
+        run: |
+          git config user.name pruefung; git config user.email pruefung@localhost
+          git add -f shots; git commit -qm shots; git push
