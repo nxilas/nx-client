@@ -136,7 +136,7 @@ public final class PlanFiles {
         if (regions.keySet().isEmpty()) {
             throw new IllegalArgumentException("Keine Bereiche");
         }
-        Plan plan = new Plan(title, max[0] - min[0], max[1] - min[1], max[2] - min[2], 0, false);
+        Plan plan = Plan.file(title, max[0] - min[0], max[1] - min[1], max[2] - min[2]);
         for (String key : regions.keySet()) {
             CompoundTag region = regions.getCompoundOrEmpty(key);
             int[] box = box(region);
@@ -149,8 +149,8 @@ public final class PlanFiles {
                 BlockState state = palette[ids[i]];
                 int at = plan.index(x, y, z);
                 // Bereiche dürfen sich überlappen: Luft löscht dann keinen Block.
-                if (state != null && (plan.cells[at] == null || !state.isAir())) {
-                    plan.cells[at] = state;
+                if (state != null && (plan.get(at) == null || !state.isAir())) {
+                    plan.set(at, state);
                 }
             }
         }
@@ -175,8 +175,8 @@ public final class PlanFiles {
         // Version 3 steckt alles noch einmal in "Schematic" und "Blocks".
         CompoundTag main = root.getCompound("Schematic").orElse(root);
         CompoundTag blocks = main.getCompound("Blocks").orElse(main);
-        Plan plan = new Plan(title, main.getShortOr("Width", (short) 0) & 0xFFFF, main.getShortOr("Height", (short) 0) & 0xFFFF,
-                main.getShortOr("Length", (short) 0) & 0xFFFF, 0, false);
+        Plan plan = Plan.file(title, main.getShortOr("Width", (short) 0) & 0xFFFF, main.getShortOr("Height", (short) 0) & 0xFFFF,
+                main.getShortOr("Length", (short) 0) & 0xFFFF);
         CompoundTag names = blocks.getCompoundOrEmpty("Palette");
         int top = 0;
         for (String name : names.keySet()) {
@@ -193,9 +193,9 @@ public final class PlanFiles {
             palette[names.getIntOr(name, 0)] = state.is(Blocks.STRUCTURE_VOID) ? null : state;
         }
         byte[] data = blocks.getByteArray(blocks == main ? "BlockData" : "Data").orElseThrow();
-        int[] ids = Packed.varints(data, plan.cells.length);
+        int[] ids = Packed.varints(data, plan.ids.length);
         for (int i = 0; i < ids.length; i++) {
-            plan.cells[i] = palette[ids[i]];
+            plan.set(i, palette[ids[i]]);
         }
         return plan;
     }
@@ -203,7 +203,7 @@ public final class PlanFiles {
     /** Dateien vom Konstruktionsblock. */
     private static Plan structure(CompoundTag root, String title) {
         ListTag size = root.getListOrEmpty("size");
-        Plan plan = new Plan(title, size.getIntOr(0, 0), size.getIntOr(1, 0), size.getIntOr(2, 0), 0, false);
+        Plan plan = Plan.file(title, size.getIntOr(0, 0), size.getIntOr(1, 0), size.getIntOr(2, 0));
         ListTag list = root.getListOrEmpty("palette");
         BlockState[] palette = palette(plan, list.isEmpty() ? root.getListOrEmpty("palettes").getListOrEmpty(0) : list);
         ListTag blocks = root.getListOrEmpty("blocks");
@@ -214,7 +214,7 @@ public final class PlanFiles {
             int y = at.getIntOr(1, -1);
             int z = at.getIntOr(2, -1);
             if (x >= 0 && y >= 0 && z >= 0 && x < plan.w && y < plan.h && z < plan.l) {
-                plan.cells[plan.index(x, y, z)] = palette[block.getIntOr("state", 0)];
+                plan.set(plan.index(x, y, z), palette[block.getIntOr("state", 0)]);
             }
         }
         return plan;

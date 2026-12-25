@@ -1,6 +1,10 @@
 package de.nxclient.builder;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -14,35 +18,65 @@ public final class Blueprints {
     public record Entry(String id, String de, String infoDe, String en, String infoEn, Supplier<Draft> make) {
     }
 
-    /** null = diesen Platz in Ruhe lassen. sink = so viele Schichten liegen im Boden. */
+    /** Leere Plätze (null, Nummer 0) bleiben in Ruhe. Gespeichert werden nur Nummern, das spart viel Speicher. sink = so viele Schichten liegen im Boden. */
     public static final class Draft {
         public final int w;
         public final int h;
         public final int l;
         public final int sink;
-        public final String[] cells;
+        final char[] ids;
+        /** Die Blöcke zu den Nummern. */
+        final List<String> palette = new ArrayList<>();
+        private final Map<String, Character> numbers = new HashMap<>();
 
         Draft(int w, int h, int l, int sink, boolean clear) {
             this.w = w;
             this.h = h;
             this.l = l;
             this.sink = sink;
-            this.cells = new String[w * h * l];
+            this.ids = new char[w * h * l];
+            this.palette.add(null);
+            this.numbers.put(null, (char) 0);
             if (clear) {
                 fill(0, sink, 0, w - 1, h - 1, l - 1, AIR);
             }
         }
 
         void set(int x, int y, int z, String block) {
-            this.cells[(y * this.l + z) * this.w + x] = block;
+            this.ids[(y * this.l + z) * this.w + x] = id(block);
+        }
+
+        String get(int x, int y, int z) {
+            return this.palette.get(this.ids[(y * this.l + z) * this.w + x]);
+        }
+
+        private char id(String block) {
+            return this.numbers.computeIfAbsent(block, b -> {
+                this.palette.add(b);
+                return (char) (this.palette.size() - 1);
+            });
+        }
+
+        /** Setzt einen anderen Bauplan hinein. */
+        void stamp(Draft other, int x0, int z0) {
+            for (int y = 0; y < other.h; y++) {
+                for (int z = 0; z < other.l; z++) {
+                    for (int x = 0; x < other.w; x++) {
+                        String block = other.get(x, y, z);
+                        if (block != null && !AIR.equals(block)) {
+                            set(x0 + x, y, z0 + z, block);
+                        }
+                    }
+                }
+            }
         }
 
         void fill(int x0, int y0, int z0, int x1, int y1, int z1, String block) {
-            for (int y = y0; y <= y1; y++) {
+            char id = id(block);
+            for (int y = y0; y <= y1 && x0 <= x1; y++) {
                 for (int z = z0; z <= z1; z++) {
-                    for (int x = x0; x <= x1; x++) {
-                        set(x, y, z, block);
-                    }
+                    int row = (y * this.l + z) * this.w;
+                    Arrays.fill(this.ids, row + x0, row + x1 + 1, id);
                 }
             }
         }
@@ -80,6 +114,7 @@ public final class Blueprints {
             new Entry("villa", "Moderne Villa", "Zwei Etagen und Pool", "Modern villa", "Two floors and a pool", Blueprints::villa),
             new Entry("mansion", "Riesen-Villa", "101 x 101, mit Zimmern, Pool und Garten", "Giant villa", "101 x 101, with rooms, pool and garden", Mansion::small),
             new Entry("estate", "Mega-Villa", "201 x 201, zwei Häuser und Irrgarten", "Mega villa", "201 x 201, two houses and a maze", Mansion::large),
+            new Entry("palace", "Giga-Villa", "1001 x 1001, dauert mehrere Minuten", "Giga villa", "1001 x 1001, takes several minutes", Mansion::giant),
             new Entry("tower", "Burgturm", "Drei Etagen mit Leiter", "Castle tower", "Three floors with ladder", Blueprints::tower),
             new Entry("arena", "PvP-Arena", "Rund, 31 Blöcke breit", "PvP arena", "Round, 31 blocks wide", Blueprints::arena),
             new Entry("fountain", "Brunnen", "Für deinen Vorplatz", "Fountain", "For your front yard", Blueprints::fountain),
@@ -155,7 +190,7 @@ public final class Blueprints {
         return d;
     }
 
-    private static Draft villa() {
+    static Draft villa() {
         Draft d = new Draft(15, 9, 12, 1, true);
         // Terrasse mit Pool.
         d.fill(0, 0, 0, 14, 0, 11, "smooth_quartz");
@@ -189,9 +224,9 @@ public final class Blueprints {
         d.fill(1, 5, 11, 2, 5, 11, "glass_pane");
         d.fill(9, 5, 2, 9, 5, 5, "glass_pane");
         // Treppe an der Rückwand.
-        d.fill(2, 4, 10, 4, 4, 10, AIR);
+        d.fill(3, 4, 10, 5, 4, 10, AIR);
         for (int i = 0; i < 4; i++) {
-            d.set(2 + i, 1 + i, 10, "quartz_stairs[facing=east]");
+            d.set(3 + i, 1 + i, 10, "quartz_stairs[facing=east]");
         }
         // Licht.
         for (int x : new int[]{3, 7}) {
@@ -303,7 +338,7 @@ public final class Blueprints {
         return d;
     }
 
-    private static Draft fountain() {
+    static Draft fountain() {
         int c = 4;
         Draft d = new Draft(9, 7, 9, 1, true);
         for (int z = 0; z < 9; z++) {
@@ -356,7 +391,7 @@ public final class Blueprints {
         return d;
     }
 
-    private static Draft farm() {
+    static Draft farm() {
         Draft d = new Draft(11, 4, 11, 1, true);
         d.fill(1, 0, 1, 9, 0, 9, "farmland[moisture=7]");
         d.walls(0, 0, 0, 10, 0, 10, "spruce_planks");
@@ -382,7 +417,7 @@ public final class Blueprints {
         return d;
     }
 
-    private static Draft tree() {
+    static Draft tree() {
         Draft d = new Draft(15, 16, 15, 0, false);
         String leaves = "cherry_leaves[persistent=true]";
         d.ball(7, 11.5, 7, 5.6, 3.6, leaves);

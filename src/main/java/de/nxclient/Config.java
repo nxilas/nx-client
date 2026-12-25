@@ -42,7 +42,7 @@ public final class Config {
                 HopperSpeed.setStep(root.get("hopperSpeed").getAsInt());
             }
             if (root.has("buildSpeed")) {
-                AutoBuilder.speed = Math.floorMod(root.get("buildSpeed").getAsInt(), 4);
+                AutoBuilder.setSpeed(root.get("buildSpeed").getAsInt());
             }
             if (root.has("buildClear")) {
                 AutoBuilder.clear = root.get("buildClear").getAsBoolean();

@@ -34,9 +34,11 @@ import java.util.Deque;
  * Alle Blöcke setzt der eingebaute Server der eigenen Welt. Auf fremden Servern passiert deshalb nichts.
  */
 public final class AutoBuilder {
-    /** Blöcke pro Schritt, 20 Schritte sind eine Sekunde: 20, 100, 1000 pro Sekunde oder alles sofort. */
-    private static final int[] SPEEDS = {1, 5, 50, 1_000_000};
+    /** Blöcke pro Schritt, 20 Schritte sind eine Sekunde: 20, 100, 1000, 10000 pro Sekunde oder alles sofort. */
+    private static final int[] SPEEDS = {1, 5, 50, 500, 1_000_000};
     private static final int MAX_UNDO = 5;
+    /** So viele geänderte Blöcke merkt sich Rückgängig insgesamt (16 Byte pro Block). */
+    private static final int MAX_CHANGES = 8_000_000;
     private static final double REACH = 80;
 
     public static int speed = 1;
@@ -100,8 +102,12 @@ public final class AutoBuilder {
         return speed == SPEEDS.length - 1 ? Lang.t("Sofort", "Instant") : SPEEDS[speed] * 20 + "/s";
     }
 
+    public static void setSpeed(int value) {
+        speed = Math.floorMod(value, SPEEDS.length);
+    }
+
     public static void nextSpeed() {
-        speed = (speed + 1) % SPEEDS.length;
+        setSpeed(speed + 1);
         Config.save();
     }
 
@@ -119,11 +125,8 @@ public final class AutoBuilder {
         return System.currentTimeMillis() < noteUntil ? note : "";
     }
 
-    /** Startet die Vorschau. Falsch, wenn es hier nicht geht. */
-    public static boolean select(Plan chosen) {
-        if (chosen == null) {
-            return false;
-        }
+    /** Geht hier gerade ein neuer Bau? Sonst steht der Grund in der Meldung. */
+    public static boolean ready() {
         if (!allowed()) {
             say(Lang.t("Der Auto-Builder geht nur in deiner eigenen Welt.", "The auto builder only works in your own world."));
             return false;
@@ -132,11 +135,23 @@ public final class AutoBuilder {
             say(Lang.t("Warte, bis der letzte Bau fertig ist.", "Wait until the last build is done."));
             return false;
         }
+        return true;
+    }
+
+    /** Startet die Vorschau. Falsch, wenn es hier nicht geht. */
+    public static boolean select(Plan chosen) {
+        if (chosen == null || !ready()) {
+            return false;
+        }
         plan = chosen;
         turns = 0;
         origin = null;
         if (chosen.unknown > 0) {
             say(chosen.unknown + Lang.t(" Blocksorten gibt es hier nicht, sie fehlen.", " block types don't exist here and are left out."));
+        } else if (chosen.w > 400 || chosen.l > 400) {
+            say(Lang.t("Riesig! Am besten mit Tempo Sofort und in einer flachen Testwelt.", "Huge! Best with instant speed in a flat test world."));
+        } else {
+            say("");
         }
         return true;
     }
@@ -251,7 +266,7 @@ public final class AutoBuilder {
         }
         for (BlockPos cell : plan.preview) {
             BlockPos at = place(plan, cell, origin, rotation);
-            BlockState state = plan.cells[plan.index(cell.getX(), cell.getY(), cell.getZ())];
+            BlockState state = plan.at(cell.getX(), cell.getY(), cell.getZ());
             int color = state.getMapColor(mc.level, at).col;
             // Ohne eigene Farbe (z. B. Glas) in der Farbe vom Client.
             Gizmos.cuboid(new AABB(at).deflate(0.03), new GizmoStyle(0, 0.0F, 0x70000000 | (color == 0 ? Ui.ACCENT & 0xFFFFFF : color)));
@@ -292,7 +307,7 @@ public final class AutoBuilder {
         if (!now.undo && now.changed()) {
             now.trim();
             HISTORY.push(now);
-            if (HISTORY.size() > MAX_UNDO) {
+            while (HISTORY.size() > MAX_UNDO || HISTORY.size() > 1 && HISTORY.stream().mapToInt(BuildJob::changes).sum() > MAX_CHANGES) {
                 HISTORY.removeLast();
             }
         }

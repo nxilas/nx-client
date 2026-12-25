@@ -6,7 +6,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Random;
 
-/** Die riesigen Villen mit Garten: 101 x 101 und 201 x 201 Blöcke. */
+/** Die riesigen Villen mit Garten: 101, 201 und 1001 Blöcke breit. */
 final class Mansion {
     private static final String WHITE = "white_concrete";
     private static final String BLACK = "black_concrete";
@@ -68,12 +68,444 @@ final class Mansion {
         return m.d;
     }
 
+    /** Palast mit drei Häusern, vier Türmen und einem ganzen Park. Alles von vorne (z = 0) nach hinten. */
+    static Draft giant() {
+        Mansion m = new Mansion(1001, 50);
+        m.grounds(500);
+        m.track(20, 11);
+        m.avenue();
+        // Wege: vorne quer, um den Palast herum und hinten zu See, Irrgarten, Stadion und Flugplatz.
+        m.path(60, 148, 940, 152);
+        m.path(140, 285, 860, 289);
+        m.path(140, 285, 144, 584);
+        m.path(856, 285, 860, 584);
+        m.path(140, 580, 860, 584);
+        m.path(498, 545, 502, 630);
+        m.path(198, 580, 202, 606);
+        m.path(798, 580, 802, 610);
+        m.path(338, 580, 342, 878);
+        m.path(658, 580, 662, 878);
+        m.path(338, 874, 662, 878);
+        // Der Palast.
+        m.d.fill(200, 0, 349, 800, 0, 407, "light_gray_concrete");
+        m.d.fill(200, 0, 447, 800, 0, 505, "light_gray_concrete");
+        m.courtyard(349);
+        m.courtyard(447);
+        m.house(500, 310, 24, 24, 22, 18, 12, 6);
+        m.house(500, 408, 20, 20, 18, 14, 8);
+        m.house(500, 506, 24, 24, 20, 14, 8);
+        for (int x : new int[]{254, 374, 626, 746}) {
+            m.gallery(x, 348, 408);
+            m.gallery(x, 446, 506);
+        }
+        m.dome(500, 30, 427, 18);
+        m.roundTower(180, 329, 1);
+        m.roundTower(820, 329, -1);
+        m.roundTower(180, 525, 1);
+        m.roundTower(820, 525, -1);
+        // Vorne links wohnen die Gäste, rechts wird Essen angebaut.
+        Draft villa = Blueprints.villa();
+        for (int i = 0; i < 6; i++) {
+            for (int z : new int[]{70, 112, 160, 202}) {
+                int x = 70 + i * 40;
+                m.d.stamp(villa, x, z);
+                m.path(x + 6, z - 4, x + 8, z - 1);
+                m.path(66, z - 8, 290, z - 5);
+            }
+        }
+        m.path(286, 62, 290, 200);
+        Draft farm = Blueprints.farm();
+        for (int i = 0; i < 12; i++) {
+            for (int k = 0; k < 8; k++) {
+                if (k != 4) {
+                    m.d.stamp(farm, 700 + i * 18, 58 + k * 21);
+                }
+            }
+        }
+        m.garage(330, 228, 5);
+        m.helipad(900, 330, 14);
+        m.helipad(900, 380, 14);
+        m.path(861, 328, 885, 332);
+        m.path(861, 378, 885, 382);
+        m.court(50, 320, 110, 370);
+        m.court(50, 400, 110, 450);
+        m.path(111, 343, 139, 347);
+        m.path(111, 423, 139, 427);
+        m.pavilion(90, 520);
+        m.pavilion(910, 470);
+        // Hinten.
+        m.lake(500, 725, 130, 88);
+        m.maze(119, 607, 81, 60);
+        m.stadium(800, 672, 62);
+        m.airport();
+        Draft tree = Blueprints.tree();
+        for (int i = 0; i < 900; i++) {
+            int x = m.random.nextInt(1001);
+            int z = m.random.nextInt(1001);
+            if (m.free(x, z, 9)) {
+                m.d.stamp(tree, x - 7, z - 7);
+            }
+        }
+        m.lamps();
+        m.trees(9000);
+        m.flowers();
+        return m.d;
+    }
+
     private String at(int x, int y, int z) {
-        return this.d.cells[(y * this.d.l + z) * this.d.w + x];
+        return this.d.get(x, y, z);
     }
 
     private void path(int x0, int z0, int x1, int z1) {
         this.d.fill(x0, 0, z0, x1, 0, z1, "light_gray_concrete");
+    }
+
+    // ---------- Nur für die ganz große Villa ----------
+
+    /** Rennstrecke rund ums Gelände, innen und außen rot-weiß. */
+    private void track(int in, int wide) {
+        int end = this.d.w - 1;
+        for (int z = in; z <= end - in; z++) {
+            for (int x = in; x <= end - in; x++) {
+                // Abstand vom Rand, an den Ecken rund.
+                int r = 60;
+                double dx = Math.max(0, Math.max(in + r - x, x - (end - in - r)));
+                double dz = Math.max(0, Math.max(in + r - z, z - (end - in - r)));
+                double away = r - Math.hypot(dx, dz);
+                if (dx == 0 || dz == 0) {
+                    away = Math.min(Math.min(x, end - x), Math.min(z, end - z)) - in;
+                }
+                if (away < 0 || away > wide + 1.5) {
+                    continue;
+                }
+                boolean edge = away < 1 || away > wide + 0.5;
+                this.d.set(x, 0, z, edge ? (x + z) / 3 % 2 == 0 ? "red_concrete" : WHITE
+                        : Math.abs(away - wide / 2.0 - 0.5) < 0.6 && (x + z) / 4 % 2 == 0 ? WHITE : "gray_concrete");
+            }
+        }
+        // Start und Ziel.
+        for (int x = 560; x < 564; x++) {
+            for (int z = in + 1; z <= in + wide; z++) {
+                this.d.set(x, 0, z, (x + z) % 2 == 0 ? WHITE : BLACK);
+            }
+        }
+        for (int z : new int[]{in - 1, in + wide + 3}) {
+            this.d.fill(561, 1, z, 562, 7, z, BLACK);
+        }
+        this.d.fill(561, 8, in - 1, 562, 9, in + wide + 3, "purple_concrete");
+    }
+
+    /** Prachtstraße mit Hecken, Brunnen und dem großen Platz vor dem Palast. */
+    private void avenue() {
+        this.d.fill(490, 1, 0, 510, 4, 0, Blueprints.AIR);
+        for (int x : new int[]{489, 511}) {
+            this.d.fill(x, 1, 0, x, 9, 0, BLACK);
+            this.d.set(x, 10, 0, "sea_lantern");
+        }
+        this.d.fill(490, 0, 0, 510, 0, 304, "gray_concrete");
+        this.d.fill(499, 0, 0, 501, 0, 304, QUARTZ);
+        for (int z = 38; z < 190; z++) {
+            for (int side = -1; side <= 1; side += 2) {
+                if (z < 144 || z > 156) {
+                    this.d.set(500 + side * 12, 1, z, z % 2 == 0 ? HEDGE : BUSH);
+                    if (z % 12 == 0) {
+                        this.d.fill(500 + side * 15, 1, z, 500 + side * 15, 6, z, "cherry_log");
+                        crown(500 + side * 15, 7, z, 3.4, 2.6, "cherry_leaves[persistent=true]");
+                    }
+                }
+            }
+            if (z % 12 == 6) {
+                lamp(489, z);
+                lamp(511, z);
+            }
+        }
+        int cz = 245;
+        for (int z = cz - 46; z <= cz + 46; z++) {
+            for (int x = 454; x <= 546; x++) {
+                double dist = Math.hypot(x - 500, z - cz);
+                if (dist > 45.5) {
+                    continue;
+                }
+                boolean ring = dist > 44 || dist > 29 && dist < 31;
+                this.d.set(x, 0, z, ring ? "purple_concrete" : (x + z) % 6 == 0 || (x - z) % 6 == 0 ? QUARTZ : "light_gray_concrete");
+                this.d.fill(x, 1, z, x, 1, z, Blueprints.AIR);
+                // Drei Becken übereinander.
+                if (dist <= 20.5) {
+                    this.d.set(x, 0, z, QUARTZ);
+                    this.d.set(x, 1, z, dist > 19 ? "chiseled_quartz_block" : "water");
+                }
+                if (dist <= 11.5) {
+                    this.d.fill(x, 1, z, x, 3, z, QUARTZ);
+                    this.d.set(x, 4, z, dist > 10 ? "chiseled_quartz_block" : "water");
+                }
+                if (dist <= 5.5) {
+                    this.d.fill(x, 4, z, x, 8, z, QUARTZ);
+                    this.d.set(x, 9, z, dist > 4 ? "chiseled_quartz_block" : "water");
+                }
+            }
+        }
+        this.d.fill(499, 9, cz - 1, 501, 16, cz + 1, "quartz_pillar");
+        this.d.fill(499, 17, cz - 1, 501, 19, cz + 1, "sea_lantern");
+        for (int i = 0; i < 12; i++) {
+            lamp(500 + (int) Math.round(37 * Math.cos(Math.PI * i / 6 + 0.26)), cz + (int) Math.round(37 * Math.sin(Math.PI * i / 6 + 0.26)));
+        }
+    }
+
+    /** Innenhof: in der Mitte ein großer Pool, links und rechts Gärten mit Brunnen. */
+    private void courtyard(int z0) {
+        pool(400, z0 + 4, 600, z0 + 48);
+        Draft fountain = Blueprints.fountain();
+        for (int side = -1; side <= 1; side += 2) {
+            for (int c = 0; c < 3; c++) {
+                int cx = 500 + side * (145 + c * 36);
+                this.d.fill(cx - 14, 0, z0 + 6, cx + 14, 0, z0 + 50, GRASS);
+                this.d.fill(cx - 1, 0, z0 + 6, cx + 1, 0, z0 + 50, QUARTZ);
+                this.d.fill(cx - 8, 0, z0 + 20, cx + 8, 0, z0 + 36, QUARTZ);
+                this.d.stamp(fountain, cx - 4, z0 + 24);
+            }
+        }
+    }
+
+    /** Glaskuppel auf dem Dach. */
+    private void dome(int cx, int y, int cz, int r) {
+        for (int h = 1; h <= r; h++) {
+            for (int z = cz - r; z <= cz + r; z++) {
+                for (int x = cx - r; x <= cx + r; x++) {
+                    double dist = Math.sqrt((x - cx) * (x - cx) + h * h + (z - cz) * (z - cz));
+                    if (dist > r + 0.5 || dist <= r - 0.5) {
+                        continue;
+                    }
+                    boolean rib = x == cx || z == cz || Math.abs(x - cx) == Math.abs(z - cz) || h % 6 == 0;
+                    this.d.set(x, y + h, z, rib ? WHITE : "purple_stained_glass");
+                }
+            }
+        }
+        this.d.fill(cx - 1, y + r, cz - 1, cx + 1, y + r, cz + 1, "sea_lantern");
+        for (int x : new int[]{cx - r, cx + r}) {
+            this.d.fill(x - 1, y + 1, cz - 1, x + 1, y + 3, cz + 1, Blueprints.AIR);
+        }
+    }
+
+    /** Runder Turm neben dem Palast. side zeigt zum Haus, dort ist die Tür. */
+    private void roundTower(int cx, int cz, int side) {
+        int r = 15;
+        for (int z = cz - r - 2; z <= cz + r + 2; z++) {
+            for (int x = cx - r - 2; x <= cx + r + 2; x++) {
+                double dist = Math.hypot(x - cx, z - cz);
+                if (dist <= r + 0.5) {
+                    boolean wall = dist > r - 0.5;
+                    boolean pillar = (Math.floorMod((int) Math.round(Math.toDegrees(Math.atan2(z - cz, x - cx)) / 7.5), 6)) == 0;
+                    for (int y = 0; y <= 30; y++) {
+                        boolean floor = y % FLOOR == 0;
+                        this.d.set(x, y, z, wall ? floor ? BLACK : pillar || y % FLOOR == 5 ? WHITE : GLASS
+                                : floor ? dist < 2.5 ? "purple_concrete" : "birch_planks" : Blueprints.AIR);
+                    }
+                }
+                // Spitzes Dach.
+                for (int y = 31; y < 49; y++) {
+                    double edge = (49 - y) * 0.95;
+                    if (dist <= edge && dist > edge - 1.6) {
+                        this.d.set(x, y, z, y % 6 == 0 ? BLACK : "purple_concrete");
+                    }
+                }
+            }
+        }
+        this.d.set(cx, 48, cz, "sea_lantern");
+        // Leiter an einer Säule in der Mitte.
+        this.d.fill(cx, 1, cz, cx, 30, cz, "quartz_pillar");
+        this.d.fill(cx, 1, cz - 1, cx, 30, cz - 1, "ladder[facing=north]");
+        for (int y = 5; y < 36; y += FLOOR) {
+            for (int[] o : new int[][]{{8, 0}, {-8, 0}, {0, 8}, {0, -8}}) {
+                if (y < 30) {
+                    this.d.set(cx + o[0], y, cz + o[1], "lantern[hanging=true]");
+                } else {
+                    this.d.set(cx + o[0], 31, cz + o[1], "lantern");
+                }
+            }
+        }
+        for (int f = 0; f < 5; f++) {
+            int y = f * FLOOR + 1;
+            // Jede Etage hat Sofas am Rand und eine Runde Regale.
+            for (int k = 3; k <= 9; k++) {
+                this.d.set(cx + k * (k % 2 == 0 ? 1 : -1), y, cz + 11, f % 2 == 0 ? "bookshelf" : "barrel[facing=north]");
+                this.d.set(cx + k * (k % 2 == 0 ? 1 : -1), y + 1, cz + 11, f % 2 == 0 ? "bookshelf" : "barrel[facing=north]");
+            }
+            this.d.fill(cx - 3, y, cz - 9, cx + 3, y, cz - 9, "quartz_stairs[facing=north]");
+            this.d.fill(cx - 2, y, cz - 6, cx + 2, y, cz - 6, "dark_oak_slab[type=top]");
+        }
+        String facing = side < 0 ? "west" : "east";
+        this.d.fill(cx + side * r, 1, cz - 1, cx + side * r, 4, cz + 1, WHITE);
+        this.d.set(cx + side * r, 1, cz, "dark_oak_door[facing=" + facing + ",half=lower]");
+        this.d.set(cx + side * r, 2, cz, "dark_oak_door[facing=" + facing + ",half=upper]");
+        int a = cx + side * (r + 1);
+        int b = 500 - side * 301;
+        path(Math.min(a, b), cz - 2, Math.max(a, b), cz + 2);
+    }
+
+    /** See mit Insel, Tempel und zwei Brücken. */
+    private void lake(int cx, int cz, int rx, int rz) {
+        for (int z = cz - rz - 10; z <= cz + rz + 10; z++) {
+            for (int x = cx - rx - 10; x <= cx + rx + 10; x++) {
+                double angle = Math.atan2(z - cz, x - cx);
+                double wave = 1 + 0.05 * Math.sin(angle * 5) + 0.04 * Math.sin(angle * 3 + 1);
+                double dist = Math.hypot((x - cx) / (double) rx, (z - cz) / (double) rz) / wave;
+                if (dist < 1) {
+                    this.d.set(x, 0, z, dist > 0.95 ? "sand" : "water");
+                    this.d.set(x, 1, z, Blueprints.AIR);
+                    if (dist < 0.9 && this.random.nextInt(160) == 0) {
+                        this.d.set(x, 1, z, "lily_pad");
+                    }
+                }
+                double island = Math.hypot(x - cx, z - cz);
+                if (island < 27) {
+                    this.d.set(x, 0, z, island > 24 ? "sand" : GRASS);
+                    this.d.set(x, 1, z, Blueprints.AIR);
+                }
+            }
+        }
+        path(cx - 2, cz - 27, cx + 2, cz + 27);
+        pavilion(cx, cz);
+        for (int z = cz - rz - 12; z <= cz + rz + 12; z++) {
+            if (Math.abs(z - cz) >= 24) {
+                this.d.fill(cx - 2, 1, z, cx + 2, 1, z, "dark_oak_slab");
+                this.d.set(cx - 3, 1, z, "dark_oak_planks");
+                this.d.set(cx + 3, 1, z, "dark_oak_planks");
+                boolean post = z % 6 == 0;
+                this.d.set(cx - 3, 2, z, post ? "lantern" : "dark_oak_fence");
+                this.d.set(cx + 3, 2, z, post ? "lantern" : "dark_oak_fence");
+            }
+        }
+        path(cx - 2, cz + rz + 13, cx + 2, 878);
+    }
+
+    /** Stadion mit Tribüne ringsum, der Eingang ist vorne. */
+    private void stadium(int cx, int cz, int r) {
+        int field = 34;
+        for (int z = cz - r; z <= cz + r; z++) {
+            for (int x = cx - r; x <= cx + r; x++) {
+                double dist = Math.hypot(x - cx, z - cz);
+                if (dist > r + 0.4) {
+                    continue;
+                }
+                if (dist <= field) {
+                    boolean line = dist > field - 1.5 || dist > 11 && dist < 12.5 || Math.abs(z - cz) < 1 && dist > 12;
+                    this.d.set(x, 0, z, line ? "purple_concrete" : "deepslate_tiles");
+                    continue;
+                }
+                this.d.set(x, 0, z, "gray_concrete");
+                boolean gate = Math.abs(x - cx) <= 3 && z < cz;
+                int seat = 2 + (int) ((dist - field) / 2);
+                boolean outside = dist > r - 0.6;
+                int top = outside ? seat + 3 : seat;
+                for (int y = 1; y <= top; y++) {
+                    if (gate && y <= 5) {
+                        continue;
+                    }
+                    boolean front = dist < field + 1.2;
+                    if (outside) {
+                        this.d.set(x, y, z, y % 5 == 0 ? BLACK : (x + z) % 5 == 0 ? "purple_concrete" : WHITE);
+                    } else if (front || y >= top - 1) {
+                        this.d.set(x, y, z, y == top && !front ? seat % 3 == 0 ? "purple_concrete" : QUARTZ : BLACK);
+                    }
+                }
+                if (gate) {
+                    this.d.set(x, 6, z, BLACK);
+                }
+                if (Math.abs(x - cx) == 4 && z < cz) {
+                    this.d.fill(x, 1, z, x, Math.max(1, Math.min(6, top)), z, WHITE);
+                }
+            }
+        }
+        // Flutlicht.
+        for (int[] o : new int[][]{{1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) {
+            int x = cx + o[0] * 43;
+            int z = cz + o[1] * 43;
+            this.d.fill(x, 1, z, x, 30, z, BLACK);
+            this.d.fill(x - 2, 31, z - 2, x + 2, 33, z + 2, "sea_lantern");
+        }
+        for (int i = 0; i < 16; i++) {
+            this.d.set(cx + (int) Math.round(24 * Math.cos(Math.PI * i / 8)), 0, cz + (int) Math.round(24 * Math.sin(Math.PI * i / 8)), "sea_lantern");
+        }
+    }
+
+    /** Eigener Flugplatz mit Landebahn, Halle und Jets. */
+    private void airport() {
+        this.d.fill(130, 0, 915, 870, 0, 945, "gray_concrete");
+        this.d.fill(130, 0, 915, 870, 0, 915, WHITE);
+        this.d.fill(130, 0, 945, 870, 0, 945, WHITE);
+        for (int x = 160; x < 840; x += 16) {
+            this.d.fill(x, 0, 929, x + 8, 0, 931, WHITE);
+            this.d.set(x, 0, 916, "sea_lantern");
+            this.d.set(x, 0, 944, "sea_lantern");
+        }
+        for (int z = 919; z < 943; z += 4) {
+            this.d.fill(136, 0, z, 150, 0, z + 1, WHITE);
+            this.d.fill(850, 0, z, 864, 0, z + 1, WHITE);
+        }
+        this.d.fill(330, 0, 879, 670, 0, 914, "light_gray_concrete");
+        jet(400, 897);
+        jet(460, 897);
+        jet(520, 897);
+        // Halle.
+        this.d.walls(580, 1, 882, 640, 14, 906, WHITE);
+        this.d.fill(580, 15, 882, 640, 15, 906, BLACK);
+        this.d.fill(584, 15, 886, 636, 15, 902, GLASS);
+        this.d.fill(586, 1, 906, 634, 11, 906, Blueprints.AIR);
+        this.d.fill(608, 1, 882, 612, 4, 882, Blueprints.AIR);
+        for (int x = 590; x <= 630; x += 10) {
+            this.d.set(x, 15, 894, "sea_lantern");
+        }
+        jet(610, 895);
+        // Kontrollturm.
+        this.d.fill(652, 1, 890, 660, 20, 898, WHITE);
+        this.d.fill(653, 1, 891, 659, 20, 897, Blueprints.AIR);
+        this.d.fill(650, 21, 888, 662, 21, 900, BLACK);
+        this.d.walls(650, 22, 888, 662, 25, 900, GLASS);
+        this.d.fill(650, 26, 888, 662, 26, 900, BLACK);
+        this.d.set(656, 26, 894, "sea_lantern");
+        this.d.fill(656, 1, 897, 656, 21, 897, "ladder[facing=north]");
+        this.d.door(656, 1, 890, "dark_oak");
+        this.d.set(656, 27, 894, "purple_concrete");
+        this.d.set(656, 28, 894, "sea_lantern");
+    }
+
+    /** Kleiner Jet, die Nase zeigt nach vorne (Norden). */
+    private void jet(int cx, int cz) {
+        for (int i = -11; i <= 11; i++) {
+            double r = i < -7 ? 2.4 - (-7 - i) * 0.5 : i > 6 ? 2.4 - (i - 6) * 0.3 : 2.4;
+            for (int y = 1; y <= 7; y++) {
+                for (int x = cx - 3; x <= cx + 3; x++) {
+                    if (Math.hypot(x - cx, y - 4) <= r) {
+                        this.d.set(x, y, cz + i, y == 4 && Math.abs(x - cx) == 2 ? i % 2 == 0 ? "black_stained_glass" : WHITE
+                                : i < -6 && y > 4 ? "black_stained_glass" : y == 3 ? "purple_concrete" : WHITE);
+                    }
+                }
+            }
+        }
+        for (int k = 3; k <= 13; k++) {
+            int back = cz - 2 + k / 2;
+            for (int side = -1; side <= 1; side += 2) {
+                this.d.fill(cx + side * k, 3, back, cx + side * k, 3, back + 5 - k / 3, k > 11 ? "purple_concrete" : WHITE);
+                if (k <= 6) {
+                    this.d.fill(cx + side * k, 5, cz + 8 + k / 3, cx + side * k, 5, cz + 10 + k / 3, WHITE);
+                }
+            }
+        }
+        this.d.fill(cx, 6, cz + 8, cx, 9, cz + 11, "purple_concrete");
+        for (int[] o : new int[][]{{0, -7}, {-2, 3}, {2, 3}}) {
+            this.d.set(cx + o[0], 1, cz + o[1], "coal_block");
+        }
+    }
+
+    /** Laternen auf dem ganzen Rasen, damit nachts weniger Monster kommen. */
+    private void lamps() {
+        for (int z = 8; z < this.d.l; z += 14) {
+            for (int x = 8; x < this.d.w; x += 14) {
+                if (free(x, z, 2)) {
+                    lamp(x, z);
+                }
+            }
+        }
     }
 
     // ---------- Haus ----------
@@ -587,7 +1019,7 @@ final class Mansion {
         this.d.walls(x0, 1, z0, x1, 5, z1, WHITE);
         this.d.fill(x0, 6, z0, x1, 6, z1, QUARTZ);
         this.d.walls(x0, 6, z0, x1, 6, z1, BLACK);
-        String[] paint = {"purple_concrete", "red_concrete", "yellow_concrete", "blue_concrete"};
+        String[] paint = {"purple_concrete", "red_concrete", "yellow_concrete", "blue_concrete", "white_concrete"};
         for (int i = 0; i < cars; i++) {
             int z = z0 + i * 8 + 2;
             this.d.fill(x1, 1, z - 1, x1, 4, z + 5, Blueprints.AIR);
@@ -597,7 +1029,7 @@ final class Mansion {
         // Weg bis zur Auffahrt.
         int mid = (z0 + z1) / 2;
         this.d.fill(x1 + 1, 0, z0 + 1, x1 + 9, 0, z1 - 1, "gray_concrete");
-        this.d.fill(x1 + 10, 0, mid - 3, this.d.w / 2 - (this.d.w > 150 ? 15 : 12), 0, mid + 3, "gray_concrete");
+        this.d.fill(x1 + 10, 0, mid - 3, this.d.w / 2 - (this.d.w > 500 ? 44 : this.d.w > 150 ? 15 : 12), 0, mid + 3, "gray_concrete");
     }
 
     private void car(int x, int z, String paint) {
@@ -757,7 +1189,7 @@ final class Mansion {
         String[] kinds = {"allium", "azure_bluet", "poppy", "oxeye_daisy", "short_grass", "short_grass", "short_grass"};
         for (int z = 1; z < this.d.l - 1; z++) {
             for (int x = 1; x < this.d.w - 1; x++) {
-                if (GRASS.equals(at(x, 0, z)) && Blueprints.AIR.equals(at(x, 1, z)) && this.random.nextInt(9) == 0) {
+                if (GRASS.equals(at(x, 0, z)) && Blueprints.AIR.equals(at(x, 1, z)) && this.random.nextInt(this.d.w > 500 ? 16 : 9) == 0) {
                     this.d.set(x, 1, z, kinds[this.random.nextInt(kinds.length)]);
                 }
             }

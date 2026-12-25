@@ -3,6 +3,7 @@ package de.nxclient.builder;
 import de.nxclient.Keys;
 import de.nxclient.Lang;
 import de.nxclient.Music;
+import de.nxclient.NxClient;
 import de.nxclient.Ui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -17,6 +18,7 @@ import net.minecraft.world.item.Items;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /** Baupläne aussuchen: oben die fertigen, darunter eigene Dateien. */
 public class BuildScreen extends Screen {
@@ -31,6 +33,7 @@ public class BuildScreen extends Screen {
     private static double scrollTarget;
     private final Screen parent;
     private List<Path> files = PlanFiles.list();
+    private boolean loading;
     private long lastFrame = System.nanoTime();
 
     public BuildScreen(Screen parent) {
@@ -73,6 +76,7 @@ public class BuildScreen extends Screen {
             case "villa" -> Items.QUARTZ_BLOCK;
             case "mansion" -> Items.DIAMOND_BLOCK;
             case "estate" -> Items.NETHER_STAR;
+            case "palace" -> Items.BEACON;
             case "tower" -> Items.STONE_BRICKS;
             case "arena" -> Items.NETHERITE_SWORD;
             case "fountain" -> Items.WATER_BUCKET;
@@ -223,12 +227,25 @@ public class BuildScreen extends Screen {
         }
     }
 
+    /** Lädt im Hintergrund, damit das Spiel bei riesigen Bauplänen nicht hängt. */
     private void choose(int i) {
-        Plan plan = i < own() ? Plan.of(Blueprints.ALL.get(i), title(Blueprints.ALL.get(i)))
-                : PlanFiles.load(this.files.get(i - own()));
-        if (AutoBuilder.select(plan)) {
-            Minecraft.getInstance().setScreen(null);
+        if (this.loading || !AutoBuilder.ready()) {
+            return;
         }
+        this.loading = true;
+        AutoBuilder.say(Lang.t("Bauplan wird geladen...", "Loading plan..."));
+        Path file = i < own() ? null : this.files.get(i - own());
+        CompletableFuture.supplyAsync(() -> file == null ? Plan.of(Blueprints.ALL.get(i), title(Blueprints.ALL.get(i))) : PlanFiles.load(file))
+                .whenCompleteAsync((plan, error) -> {
+                    this.loading = false;
+                    if (error != null) {
+                        NxClient.LOGGER.warn("Bauplan konnte nicht geladen werden", error);
+                        AutoBuilder.say(Lang.t("Dafür reicht der Arbeitsspeicher nicht. Stell im Launcher mehr ein.",
+                                "Not enough memory. Give the game more in the launcher."));
+                    } else if (Minecraft.getInstance().screen == this && AutoBuilder.select(plan)) {
+                        Minecraft.getInstance().setScreen(null);
+                    }
+                }, Minecraft.getInstance());
     }
 
     /** Dateien aus dem Explorer ins Fenster ziehen. */
