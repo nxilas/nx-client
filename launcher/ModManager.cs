@@ -327,23 +327,20 @@ namespace NxLauncher
             }
         }
 
-        /// <summary>Gibt null zurück, wenn Windows das Bildformat nicht kennt.</summary>
+        /// <summary>Gibt null zurück, wenn kein Bildleser das Format schafft.</summary>
         private static Bitmap Scale(byte[] data)
         {
+            // Erst der schnelle Windows-Leser (PNG, JPG). Scheitert er (z. B. WebP), der eigene Leser.
             try
             {
-                using (var memory = new MemoryStream(IsWebp(data) ? WebpToPng(data) : data))
-                using (Image image = Image.FromStream(memory))
-                {
-                    var result = new Bitmap(IconSize, IconSize);
-                    using (Graphics g = Graphics.FromImage(result))
-                    {
-                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                        g.DrawImage(image, 0, 0, IconSize, IconSize);
-                    }
-                    return result;
-                }
+                return Draw(data);
+            }
+            catch (Exception)
+            {
+            }
+            try
+            {
+                return Draw(ToPng(data));
             }
             catch (Exception)
             {
@@ -351,23 +348,29 @@ namespace NxLauncher
             }
         }
 
-        private static bool IsWebp(byte[] data)
+        private static Bitmap Draw(byte[] data)
         {
-            return data.Length > 12 && data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F'
-                && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P';
+            using (var memory = new MemoryStream(data))
+            using (Image image = Image.FromStream(memory))
+            {
+                var result = new Bitmap(IconSize, IconSize);
+                using (Graphics g = Graphics.FromImage(result))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    g.DrawImage(image, 0, 0, IconSize, IconSize);
+                }
+                return result;
+            }
         }
 
-        /// <summary>Viele Logos sind WebP. Das kann nur der neuere Bildleser von Windows.</summary>
-        private static byte[] WebpToPng(byte[] data)
+        /// <summary>Liest auch WebP (viele Mod-Logos) ohne Windows-Codec und macht ein PNG draus.</summary>
+        private static byte[] ToPng(byte[] data)
         {
-            using (var source = new MemoryStream(data))
+            using (var image = SixLabors.ImageSharp.Image.Load(data))
             using (var target = new MemoryStream())
             {
-                var decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(source,
-                    System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
-                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
-                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(decoder.Frames[0]));
-                encoder.Save(target);
+                image.Save(target, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
                 return target.ToArray();
             }
         }
