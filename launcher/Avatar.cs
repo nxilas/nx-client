@@ -53,8 +53,15 @@ namespace NxLauncher
         }
 
         /// <summary>Liest Skin und Kosmetik aus dem Spielordner. Fehlt etwas, bleibt es einfach weg.</summary>
+        public string Name = "";
+
         public void Load(string gameDir)
         {
+            string found = PlayerName(gameDir);
+            if (found != null)
+            {
+                Name = found;
+            }
             try
             {
                 LoadSkin(gameDir);

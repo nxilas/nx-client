@@ -102,6 +102,8 @@ namespace NxLauncher
     /// <summary>Flacher Knopf mit heller Ober- und dunkler Unterkante, wie aus einem Pixelspiel.</summary>
     internal class NxButton : Button
     {
+        /// <summary>Kleine zweite Zeile unter dem Text, z. B. die Version.</summary>
+        public string Sub;
         protected bool Hover;
         private bool down;
 
@@ -161,7 +163,8 @@ namespace NxLauncher
                     g.FillRectangle(dark, 0, Height - edge, Width, edge);
                 }
             }
-            var area = new Rectangle(0, down ? 1 : -1, Width, Height);
+            int lift = string.IsNullOrEmpty(Sub) ? 0 : 7;
+            var area = new Rectangle(0, (down ? 1 : -1) - lift, Width, Height);
             const TextFormatFlags flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
                 | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
             if (Height >= 50)
@@ -170,6 +173,14 @@ namespace NxLauncher
                 TextRenderer.DrawText(g, Text, Font, shadow, Theme.Mix(color, Color.Black, 0.45F), flags);
             }
             TextRenderer.DrawText(g, Text, Font, area, Enabled ? ForeColor : Theme.Muted, flags);
+            if (!string.IsNullOrEmpty(Sub))
+            {
+                var below = new Rectangle(0, Height / 2 + 4 + (down ? 1 : 0), Width, Height / 2 - 6);
+                using (var small = new Font(Font.FontFamily, 8.5F, FontStyle.Regular))
+                {
+                    TextRenderer.DrawText(g, Sub, small, below, Theme.Mix(ForeColor, color, 0.35F), flags);
+                }
+            }
         }
     }
 
@@ -304,34 +315,75 @@ namespace NxLauncher
     /// <summary>Startseite mit gemaltem Pixelbild und der eigenen Figur. Alles wird doppelt so groß gezeichnet.</summary>
     internal sealed class HeroPanel : Panel
     {
-        /// <summary>Bild füllt immer die ganze Seite und steht unten auf.</summary>
-        private float Zoom
-        {
-            get { return Math.Max(2F, Math.Max((float)Width / picture.Width, (float)Height / picture.Height)); }
-        }
+        public readonly Avatar Figure = new Avatar();
 
-        private Rectangle Area(float x, float y, int width, int height)
-        {
-            float zoom = Zoom;
-            float top = Math.Min(0F, Height - picture.Height * zoom);
-            return new Rectangle((int)(x * zoom), (int)(top + y * zoom), (int)Math.Ceiling(width * zoom), (int)Math.Ceiling(height * zoom));
-        }
+        private int RightEdge { get { return Math.Max(360, Width - 300); } }
+        private float Scale { get { return Math.Max(1.05F, Math.Min(RightEdge / 320F, Height * 0.56F / Avatar.Height)); } }
+        private int FigW { get { return (int)(Avatar.Width * Scale); } }
+        private int FigH { get { return (int)(Avatar.Height * Scale); } }
+        private int CenterX { get { return RightEdge / 2; } }
+        private int FigTop { get { return (int)(Height * 0.16F); } }
 
         private Rectangle FigureArea
         {
-            get { return Area(85, 1, Avatar.Width, Avatar.Height); }
+            get { return new Rectangle(CenterX - FigW / 2, FigTop, FigW, FigH); }
         }
 
-        public readonly Avatar Figure = new Avatar();
-        private readonly Image picture = Images.Embedded("hero.png");
         private readonly Bitmap figureImage = Avatar.NewImage();
         private readonly Timer timer = new Timer { Interval = 66 };
+        private readonly float[] stars = NewStars();
         private float time;
+        private Control launch;
+        private Control direct;
+        private Control info;
+
+        private static float[] NewStars()
+        {
+            var random = new Random(7);
+            var list = new System.Collections.Generic.List<float>();
+            for (int i = 0; i < 70; i++)
+            {
+                list.Add((float)random.NextDouble());
+                list.Add((float)(random.NextDouble() * 0.62));
+                list.Add(1F + (float)random.NextDouble() * 2.4F);
+                list.Add(0.25F + (float)random.NextDouble() * 0.6F);
+            }
+            return list.ToArray();
+        }
+
+        /// <summary>Merkt sich die Knöpfe unter der Figur, damit sie immer mittig stehen.</summary>
+        public void Attach(Control launchButton, Control directButton, Control infoLabel)
+        {
+            launch = launchButton;
+            direct = directButton;
+            info = infoLabel;
+            PositionControls();
+        }
+
+        public void PositionControls()
+        {
+            if (launch == null)
+            {
+                return;
+            }
+            int w = Math.Max(230, Math.Min(330, RightEdge - 150));
+            int y = FigTop + FigH - 20;
+            launch.SetBounds(CenterX - w / 2, y, w, 66);
+            direct.SetBounds(CenterX - w / 2, y + 74, w, 34);
+            info.SetBounds(CenterX - 170, y + (direct.Visible ? 112 : 74), 340, 22);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            PositionControls();
+            Invalidate();
+        }
 
         public HeroPanel()
         {
             DoubleBuffered = true;
-            BackColor = Theme.Back;
+            BackColor = Color.FromArgb(14, 9, 22);
             Figure.Render(figureImage, time);
             timer.Tick += (s, e) =>
             {
@@ -357,17 +409,117 @@ namespace NxLauncher
             {
                 timer.Dispose();
                 figureImage.Dispose();
-                picture.Dispose();
             }
             base.Dispose(disposing);
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            Theme.DrawPixels(e.Graphics, picture, Area(0, 0, picture.Width, picture.Height),
-                new Rectangle(0, 0, picture.Width, picture.Height));
-            Theme.DrawPixels(e.Graphics, figureImage, FigureArea, new Rectangle(0, 0, Avatar.Width, Avatar.Height));
+            Graphics g = e.Graphics;
+            using (var bg = new LinearGradientBrush(new Rectangle(0, 0, Width, Math.Max(1, Height)),
+                Color.FromArgb(28, 18, 44), Color.FromArgb(9, 6, 16), 90F))
+            {
+                g.FillRectangle(bg, 0, 0, Width, Height);
+            }
+            DrawGrid(g);
+            DrawStars(g);
+            DrawStage(g);
+            DrawName(g);
+            Theme.DrawPixels(g, figureImage, FigureArea, new Rectangle(0, 0, Avatar.Width, Avatar.Height));
             base.OnPaint(e);
+        }
+
+        /// <summary>Leuchtender Boden mit Fluchtpunkt, wie bei einem Retro-Spiel.</summary>
+        private void DrawGrid(Graphics g)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float vx = CenterX;
+            float horizon = Height * 0.46F;
+            using (var pen = new Pen(Color.FromArgb(70, Theme.Accent), 1F))
+            {
+                for (int i = -9; i <= 9; i++)
+                {
+                    float bottomX = vx + i * (Width * 0.16F);
+                    g.DrawLine(pen, vx, horizon, bottomX, Height);
+                }
+                for (int k = 1; k <= 11; k++)
+                {
+                    float t = k / 11F;
+                    float y = horizon + (Height - horizon) * (t * t);
+                    pen.Color = Color.FromArgb((int)(20 + 70 * t), Theme.Accent);
+                    g.DrawLine(pen, vx - Width * t, y, vx + Width * t, y);
+                }
+            }
+        }
+
+        private void DrawStars(Graphics g)
+        {
+            for (int i = 0; i < stars.Length; i += 4)
+            {
+                float cx = stars[i] * Width;
+                float cy = stars[i + 1] * Height;
+                float r = stars[i + 2];
+                int a = (int)(stars[i + 3] * 255);
+                using (var brush = new SolidBrush(Color.FromArgb(a, 236, 232, 247)))
+                {
+                    g.FillPolygon(brush, new[]
+                    {
+                        new PointF(cx, cy - r * 2), new PointF(cx + r, cy),
+                        new PointF(cx, cy + r * 2), new PointF(cx - r, cy)
+                    });
+                }
+            }
+        }
+
+        /// <summary>Runder Schein unter den Füßen.</summary>
+        private void DrawStage(Graphics g)
+        {
+            int w = FigW;
+            var rect = new Rectangle(CenterX - w / 2, FigTop + FigH - w / 6, w, w / 3);
+            using (var path = new GraphicsPath())
+            {
+                path.AddEllipse(rect);
+                using (var glow = new PathGradientBrush(path))
+                {
+                    glow.CenterColor = Color.FromArgb(120, Theme.Accent);
+                    glow.SurroundColors = new[] { Color.FromArgb(0, Theme.Accent) };
+                    g.FillPath(glow, path);
+                }
+            }
+        }
+
+        private void DrawName(Graphics g)
+        {
+            string name = string.IsNullOrEmpty(Figure.Name) ? L.T("Spieler", "Player") : Figure.Name;
+            using (var font = new Font("Segoe UI", 15F, FontStyle.Bold))
+            {
+                Size size = TextRenderer.MeasureText(name, font);
+                int w = size.Width + 30;
+                int h = 34;
+                int x = CenterX - w / 2;
+                int y = FigTop - h - 6;
+                using (var path = Round(new Rectangle(x, y, w, h), 9))
+                using (var fill = new SolidBrush(Color.FromArgb(220, 16, 11, 24)))
+                using (var edge = new Pen(Color.FromArgb(120, Theme.Accent), 1.5F))
+                {
+                    g.FillPath(fill, path);
+                    g.DrawPath(edge, path);
+                }
+                TextRenderer.DrawText(g, name, font, new Rectangle(x, y, w, h), Theme.Light,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            }
+        }
+
+        private static GraphicsPath Round(Rectangle r, int radius)
+        {
+            var path = new GraphicsPath();
+            int d = radius * 2;
+            path.AddArc(r.X, r.Y, d, d, 180, 90);
+            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
         }
     }
 }

@@ -78,6 +78,14 @@ namespace NxLauncher
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            if (args.Length == 2 && args[0] == "--shot")
+            {
+                using (var form = new MainForm(true))
+                {
+                    form.Shot(args[1]);
+                }
+                return 0;
+            }
             if (args.Length == 1 && args[0] == "--uninstall")
             {
                 SelfInstall.Uninstall();

@@ -84,15 +84,18 @@ namespace NxLauncher
             // Seite 1: Spielen
             hero = new HeroPanel();
             Panel home = AddPage(side, L.T("Spielen", "Play"), hero);
-            play = Theme.Button(L.T("SPIELEN", "PLAY"), Theme.Accent, 28, 392, 300, 62);
-            play.Font = new Font("Segoe UI", 19F, FontStyle.Bold);
+            play = Theme.Button(L.T("SPIELEN", "PLAY"), Theme.Accent, 28, 392, 300, 66);
+            play.Font = new Font("Segoe UI", 18F, FontStyle.Bold);
+            ((NxButton)play).Sub = "Nx Client 1.21.11";
             play.Click += async (s, e) => await Start(null);
             home.Controls.Add(play);
-            mode = Theme.Text("", Theme.Light, 9.5F, false, 26, 464, 420, 24);
+            mode = Theme.Text("", Theme.Muted, 9.5F, false, 26, 464, 340, 22);
+            mode.TextAlign = ContentAlignment.MiddleCenter;
             home.Controls.Add(mode);
-            direct = Theme.Button(L.T("Direktstart einrichten", "Set up direct start"), Theme.Row, 28, 344, 300, 38);
+            direct = Theme.Button(L.T("Direktstart einrichten", "Set up direct start"), Theme.Row, 28, 344, 300, 34);
             direct.Click += (s, e) => SetUpDirect();
             home.Controls.Add(direct);
+            hero.Attach(play, direct, mode);
             Activated += async (s, e) =>
             {
                 ShowMode();
@@ -100,7 +103,7 @@ namespace NxLauncher
             };
 
             var card = new Panel { BackColor = Theme.Card, Bounds = new Rectangle(524, 24, 282, 452) };
-            card.Controls.Add(Theme.Text(L.T("Deine Server", "Your servers"), Theme.Light, 12F, true, 12, 11, 160, 28));
+            card.Controls.Add(Theme.Text(L.T("Schnell beitreten", "Quick Join"), Theme.Light, 12F, true, 12, 11, 170, 28));
             Button refresh = Theme.Button(L.T("Neu laden", "Refresh"), Theme.Row, 184, 11, 86, 28);
             refresh.Font = new Font("Segoe UI", 8.5F);
             refresh.Click += (s, e) => ShowServers();
@@ -125,9 +128,6 @@ namespace NxLauncher
             add.Click += (s, e) => AddServer();
             card.Controls.Add(add);
             home.Controls.Add(card);
-            stretch.Add(play, moveY: true);
-            stretch.Add(mode, moveY: true);
-            stretch.Add(direct, moveY: true);
             stretch.Add(card, moveX: true);
 
             // Seite 2: Mods
@@ -267,6 +267,7 @@ namespace NxLauncher
             bool ready = DirectReady;
             mode.Text = ready ? L.T("Direktstart ist an: Ein Klick und das Spiel startet.", "Direct start is on: one click starts the game.") : L.T("Startet über den Minecraft Launcher.", "Starts through the Minecraft Launcher.");
             direct.Visible = !ready;
+            hero.PositionControls();
         }
 
         private void SetUpDirect()
@@ -282,6 +283,45 @@ namespace NxLauncher
                 Process.Start(exe);
                 status.Text = L.T("Schritt 2: Melde dich in Prism mit deinem Microsoft-Konto an und schließe Prism. Danach startet SPIELEN sofort das Spiel.", "Step 2: Sign in to Prism with your Microsoft account and close Prism. PLAY then starts the game right away.");
             }
+        }
+
+        /// <summary>Nur zum Anschauen: echtes Bildschirmfoto vom Fenster.</summary>
+        public void Shot(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            StartPosition = FormStartPosition.Manual;
+            Location = new Point(0, 0);
+            ClientSize = new Size(1000, 590);
+            Show();
+            Arrange();
+            hero.Figure.Check();
+            foreach (string demo in new[] { "duelprac.net", "hugosmp.net", "pvphq.com", "donutsmp.net" })
+            {
+                if (!settings.Servers.Contains(demo))
+                {
+                    settings.Servers.Add(demo);
+                }
+            }
+            ShowServers();
+            int[] want = { 0, 1 };
+            foreach (int i in want)
+            {
+                ShowPage(i);
+                for (int t = 0; t < 8; t++)
+                {
+                    Application.DoEvents();
+                    System.Threading.Thread.Sleep(120);
+                }
+                using (var image = new Bitmap(ClientSize.Width, ClientSize.Height))
+                {
+                    using (Graphics g = Graphics.FromImage(image))
+                    {
+                        g.CopyFromScreen(PointToScreen(Point.Empty), Point.Empty, ClientSize);
+                    }
+                    image.Save(System.IO.Path.Combine(folder, "p" + i + ".png"));
+                }
+            }
+            Hide();
         }
 
         /// <summary>Nur für den Test beim Bauen: baut alle Seiten einmal auf.</summary>
