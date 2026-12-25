@@ -72,7 +72,9 @@ public enum Module {
             "Fast mining", "5x as fast", Category.FIGHT, false),
 
     HOPPER("Schnelle Trichter", "Tempo rechts einstellen",
-            "Fast hoppers", "Set the speed on the right", Category.WORLD, false);
+            "Fast hoppers", "Set the speed on the right", Category.WORLD, false),
+
+    GROWTH("Wachstum", "Pflanzen in der Liste rechts", "Growth", "Plants in the list on the right", Category.WORLD, false);
 
     public enum Category {
         HUD("HUD", "HUD", false), OPTIK("Optik", "Visuals", false), PARTICLES("Partikel", "Particles", false),

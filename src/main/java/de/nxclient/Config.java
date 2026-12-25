@@ -40,6 +40,15 @@ public final class Config {
             if (root.has("hopperPerSec")) {
                 HopperSpeed.setPerSec(root.get("hopperPerSec").getAsInt());
             }
+            if (root.has("growth")) {
+                com.google.gson.JsonObject growth = root.getAsJsonObject("growth");
+                for (int i = 0; i < GrowthSpeed.PLANTS.size(); i++) {
+                    String key = GrowthSpeed.PLANTS.get(i).key();
+                    if (growth.has(key)) {
+                        GrowthSpeed.setLevel(i, growth.get(key).getAsInt());
+                    }
+                }
+            }
             int version = root.has("version") ? root.get("version").getAsInt() : 1;
             if (version < 3 && Module.ARMOR.x == 0.99 && Module.ARMOR.y == 0.95) {
                 // Unten rechts steht jetzt die Musik.
@@ -61,6 +70,11 @@ public final class Config {
         root.addProperty("version", 3);
         root.addProperty("musicPlace", Music.place);
         root.addProperty("hopperPerSec", HopperSpeed.perSec());
+        com.google.gson.JsonObject growth = new com.google.gson.JsonObject();
+        for (int i = 0; i < GrowthSpeed.PLANTS.size(); i++) {
+            growth.addProperty(GrowthSpeed.PLANTS.get(i).key(), GrowthSpeed.level(i));
+        }
+        root.add("growth", growth);
         for (Module m : Module.values()) {
             JsonObject o = new JsonObject();
             o.addProperty("enabled", m.enabled);

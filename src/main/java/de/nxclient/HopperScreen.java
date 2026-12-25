@@ -77,7 +77,7 @@ public class HopperScreen extends Screen {
         int tx = trackX();
         int ty = trackY();
         g.fill(tx, ty, tx + trackW(), ty + 4, Ui.OFF);
-        g.fill(tx, ty, knobX() - tx, ty + 4, Ui.ACCENT);
+        g.fill(tx, ty, knobX(), ty + 4, Ui.ACCENT);
         int kx = knobX();
         g.fill(kx - 4, ty - 6, kx + 4, ty + 10, Ui.TEXT);
 
