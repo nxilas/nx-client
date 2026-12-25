@@ -48,6 +48,38 @@ public record Look(String cape, String wings, String hat, String aura) {
         return List.copyOf(out);
     }
 
+    /** Alle Formen eines Bereichs (1 Flügel, 2 Hüte, sonst Auren). */
+    public static List<String> shapesFor(int tab) {
+        if (tab == 1) {
+            return WING_SHAPES;
+        }
+        if (tab == 2) {
+            return HAT_SHAPES;
+        }
+        List<String> out = new ArrayList<>(CLASSIC_AURAS);
+        out.addAll(AURA_SHAPES);
+        return List.copyOf(out);
+    }
+
+    /** Alle fertigen Farb-Ausführungen einer Form, z. B. dragon_red, dragon_blue ... */
+    public static List<String> variants(int tab, String shape) {
+        List<String> full = tab == 1 ? WINGS : tab == 2 ? HATS : AURAS;
+        List<String> out = new ArrayList<>();
+        for (String id : full) {
+            if (shape(id).equals(shape)) {
+                out.add(id);
+            }
+        }
+        if (out.isEmpty()) {
+            out.add(shape);
+        }
+        return out;
+    }
+
+    public static int colorRgb(int index) {
+        return RGB[index];
+    }
+
     /** "dragon_red" -> "dragon" */
     public static String shape(String id) {
         int cut = id.indexOf('_');

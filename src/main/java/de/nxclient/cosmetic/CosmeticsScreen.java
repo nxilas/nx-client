@@ -35,6 +35,8 @@ public class CosmeticsScreen extends Screen {
 
     private static int tab;
     private static String search = "";
+    /** Gewählte Farbe (Index in Look.COLORS) für die nächste Form. */
+    private static int colorIndex;
     private final Screen parent;
     private String message = "";
     private EditBox searchBox;
@@ -142,7 +144,7 @@ public class CosmeticsScreen extends Screen {
         if (tab == 0 && Cosmetics.hasCustomCape()) {
             items.add(Look.CUSTOM);
         }
-        items.addAll(all(tab));
+        items.addAll(tab == 0 || tab == 4 ? all(tab) : Look.shapesFor(tab));
         if (!wanted.isEmpty()) {
             items.removeIf(id -> !name(id).toLowerCase(Locale.ROOT).contains(wanted));
         }
@@ -236,6 +238,21 @@ public class CosmeticsScreen extends Screen {
         return shape + " " + color;
     }
 
+    /** Flügel, Hüte und farbige Auren lassen eine Farbe zu. */
+    private static boolean colorable(int tab) {
+        return tab == 1 || tab == 2 || tab == 3;
+    }
+
+    /** Zu einer Form die passende fertige Farb-Ausführung: gewählte Farbe, sonst die erste vorhandene. */
+    private static String variantFor(int tab, String shape) {
+        if (shape.isEmpty()) {
+            return "";
+        }
+        List<String> v = Look.variants(tab, shape);
+        String want = shape + "_" + Look.COLORS.get(colorIndex);
+        return v.contains(want) ? want : v.get(0);
+    }
+
     /** Capes und Flügel sieht man von hinten, Hüte und Auren von vorne. */
     private static float startTurn() {
         return tab < 2 ? 164 : 24;
@@ -310,7 +327,7 @@ public class CosmeticsScreen extends Screen {
                 Ui.round(g, left() + 4, ty, SIDE - 8, 20, 6, i == tab ? Ui.ACCENT_DARK : Ui.ROW_HOVER);
             }
             g.drawString(this.font, tabs[i], left() + 11, ty + 6, i == tab ? Ui.TEXT : Ui.MUTED, true);
-            String count = String.valueOf(all(i).size());
+            String count = String.valueOf((i == 0 || i == 4 ? all(i) : Look.shapesFor(i)).size());
             g.drawString(this.font, count, left() + SIDE - 7 - this.font.width(count), ty + 6,
                     i == tab ? Ui.TEXT : Ui.OFF, true);
         }
@@ -350,10 +367,12 @@ public class CosmeticsScreen extends Screen {
                 continue;
             }
             String id = items.get(i);
-            boolean on = id.equals(current);
+            boolean on = colorable(tab) && !id.isEmpty()
+                    ? Look.shape(current).equals(id) && !current.isEmpty()
+                    : id.equals(current);
             boolean hover = inList && Ui.inside(mouseX, mouseY, tx, ty, tw, TILE_H);
             Ui.card(g, tx, ty, tw, TILE_H, 8, on ? Ui.ACCENT : hover ? Ui.MUTED : Ui.LINE, hover ? Ui.ROW_HOVER : Ui.ROW);
-            picture(g, tab, id, tx + tw / 2, ty + 34, 1);
+            picture(g, tab, colorable(tab) && !id.isEmpty() ? variantFor(tab, id) : id, tx + tw / 2, ty + 34, 1);
             String label = this.font.plainSubstrByWidth(name(id), tw - 6);
             Ui.centered(g, label, tx + tw / 2, ty + TILE_H - 11, on || hover ? Ui.TEXT : 0xFFC9C5CC);
             if (on) {
@@ -454,6 +473,8 @@ public class CosmeticsScreen extends Screen {
         }
         g.disableScissor();
 
+        colors(g, mouseX, mouseY);
+
         int ay = top() + h() - 17;
         Ui.button(g, "<", x0 + 5, ay, 18, 13, Ui.inside(mouseX, mouseY, x0 + 5, ay, 18, 13));
         Ui.button(g, ">", x1 - 23, ay, 18, 13, Ui.inside(mouseX, mouseY, x1 - 23, ay, 18, 13));
@@ -530,6 +551,46 @@ public class CosmeticsScreen extends Screen {
         g.pose().popMatrix();
     }
 
+    /** Welche Form gerade farbig getragen wird, sonst leer. */
+    private static String coloredShape() {
+        if (!colorable(tab)) {
+            return "";
+        }
+        String worn = current();
+        return worn.indexOf('_') < 0 ? "" : Look.shape(worn);
+    }
+
+    private int colorRowY() {
+        return top() + h() - 33;
+    }
+
+    /** Linke Kante des n-ten Farbfeldes, mittig unter der Figur. */
+    private int colorX(int count, int i) {
+        int span = count * 14 - 2;
+        int startX = (previewX() + left() + w()) / 2 - span / 2;
+        return startX + i * 14;
+    }
+
+    /** Kleine Farbfelder unter der Figur, nur wenn eine farbige Form getragen wird. */
+    private void colors(GuiGraphics g, int mouseX, int mouseY) {
+        String shape = coloredShape();
+        if (shape.isEmpty()) {
+            return;
+        }
+        List<String> variants = Look.variants(tab, shape);
+        String worn = current();
+        int y = colorRowY();
+        for (int i = 0; i < variants.size(); i++) {
+            int idx = Look.COLORS.indexOf(variants.get(i).substring(variants.get(i).indexOf('_') + 1));
+            int rgb = 0xFF000000 | Look.colorRgb(idx);
+            int cx = colorX(variants.size(), i);
+            boolean sel = variants.get(i).equals(worn);
+            boolean hover = Ui.inside(mouseX, mouseY, cx, y, 12, 12);
+            Ui.round(g, cx - 1, y - 1, 14, 14, 4, sel ? Ui.ACCENT : hover ? Ui.MUTED : Ui.LINE);
+            Ui.round(g, cx, y, 12, 12, 3, rgb);
+        }
+    }
+
     // ---------- Eingaben ----------
 
     @Override
@@ -564,6 +625,19 @@ public class CosmeticsScreen extends Screen {
                 return true;
             }
         }
+        String shape = coloredShape();
+        if (!shape.isEmpty()) {
+            List<String> variants = Look.variants(tab, shape);
+            int cy = colorRowY();
+            for (int i = 0; i < variants.size(); i++) {
+                if (Ui.inside(mx, my, colorX(variants.size(), i), cy, 12, 12)) {
+                    colorIndex = Look.COLORS.indexOf(variants.get(i).substring(variants.get(i).indexOf('_') + 1));
+                    choose(variants.get(i));
+                    Ui.click();
+                    return true;
+                }
+            }
+        }
         int ay = top() + h() - 17;
         if (Ui.inside(mx, my, previewX() + 5, ay, 18, 13) || Ui.inside(mx, my, left() + w() - 23, ay, 18, 13)) {
             this.turnTarget += mx < previewX() + previewW() / 2.0 ? -45 : 45;
@@ -579,7 +653,14 @@ public class CosmeticsScreen extends Screen {
             for (int i = 0; i < items.size(); i++) {
                 if (Ui.inside(mx, my, tileX(i), tileY(i), tileW(), TILE_H)) {
                     // Noch einmal auf dieselbe Kachel klicken zieht die Sache wieder aus.
-                    choose(items.get(i).equals(current()) ? "" : items.get(i));
+                    String picked = items.get(i);
+                    String target;
+                    if (colorable(tab) && !picked.isEmpty()) {
+                        target = Look.shape(current()).equals(picked) && !current().isEmpty() ? "" : variantFor(tab, picked);
+                    } else {
+                        target = picked.equals(current()) ? "" : picked;
+                    }
+                    choose(target);
                     if (tab == 4) {
                         this.message = Lang.t("Im Spiel tanzen: Taste ", "Dance in the game: key ") + Keys.name(Keys.dance);
                     }
