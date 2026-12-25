@@ -32,6 +32,7 @@ public class NxClient implements ClientModInitializer {
         Config.load();
         Crosshair.load();
         Paints.load();
+        Shaders.load();
         Cosmetics.load();
 
         Keys.register();
@@ -73,6 +74,7 @@ public class NxClient implements ClientModInitializer {
         SkinUpload.tick(mc);
         QuickJoin.tick(mc);
         SoloCheats.tick(mc);
+        Shaders.tick(mc);
     }
 
     /** Wird pro Bild aufgerufen und verkleinert das Sichtfeld weich, solange die Taste gehalten wird. */

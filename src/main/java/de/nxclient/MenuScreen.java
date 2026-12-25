@@ -26,7 +26,7 @@ public class MenuScreen extends Screen {
     private static final int SIDE = 88;
     private static final int GAP = 6;
     private static final int LOGO = 24;
-    private static final int STEP = 19;
+    private static final int STEP = 18;
     private static final int BAR = 30;
     private static final int ROW = 26;
     private static final int ROW_GAP = 3;
@@ -322,7 +322,7 @@ public class MenuScreen extends Screen {
         return listX() + listW() - SWITCH - 5 - (this.font.width(extra(m)) + 12);
     }
 
-    /** Oberkante der Einträge links: 0 = Alle, 1 bis 5 = Bereiche, danach mit Abstand die drei Fenster. */
+    /** Oberkante der Einträge links: 0 = Alle, 1 bis 5 = Bereiche, danach mit Abstand die vier Fenster. */
     private int sideY(int i) {
         return top() + LOGO + 5 + i * STEP + (i > Module.Category.values().length ? 8 : 0);
     }
@@ -331,11 +331,11 @@ public class MenuScreen extends Screen {
         int count = Module.Category.values().length;
         return i == 0 ? Lang.t("Alle", "All") : i <= count ? Module.Category.values()[i - 1].title()
                 : i == count + 1 ? Lang.t("Farben", "Colors") : i == count + 2 ? Lang.t("Fadenkreuz", "Crosshair")
-                : Lang.t("Kosmetik", "Cosmetics");
+                : i == count + 3 ? "Shader" : Lang.t("Kosmetik", "Cosmetics");
     }
 
     private static int sideCount() {
-        return Module.Category.values().length + 4;
+        return Module.Category.values().length + 5;
     }
 
     private void sidebar(GuiGraphics g, int mouseX, int mouseY) {
@@ -414,7 +414,8 @@ public class MenuScreen extends Screen {
             }
             if (i > categories) {
                 open(i == categories + 1 ? new PaintScreen(this)
-                        : i == categories + 2 ? new CrosshairScreen(this) : new CosmeticsScreen(this));
+                        : i == categories + 2 ? new CrosshairScreen(this)
+                        : i == categories + 3 ? new ShaderScreen(this) : new CosmeticsScreen(this));
                 return true;
             }
             tab = i == 0 ? null : Module.Category.values()[i - 1];

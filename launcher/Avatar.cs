@@ -31,6 +31,7 @@ namespace NxLauncher
 
         private readonly Texture wingAtlas = ToTexture(Images.Embedded("wings.png"));
         private readonly Texture cloth = ToTexture(Images.Embedded("cloth.png"));
+        private readonly Texture auraCircle = ToTexture(Images.Embedded("auracircle.png"));
         private readonly Texture auraParts = ToTexture(Images.Embedded("auraparts.png"));
         private readonly Dictionary<string, HatBox[]> hats = ReadHats();
 
@@ -266,7 +267,11 @@ namespace NxLauncher
                 FigureParts.Hat(mesh, cloth, boxes, ColorOf(hat));
                 mesh.Straight();
             }
-            if (aura != "")
+            if (Shape(aura) == "feet")
+            {
+                FigureAura.Circle(mesh, auraCircle, aura.EndsWith("_black", StringComparison.Ordinal) ? 0x5C5866 : ColorOf(aura), time);
+            }
+            else if (aura != "")
             {
                 FigureAura.Draw(mesh, auraParts, Shape(aura), aura.EndsWith("_black", StringComparison.Ordinal) ? 0x5C5866 : ColorOf(aura), time);
             }

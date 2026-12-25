@@ -66,6 +66,8 @@ public final class Paints {
     public static final int[] COLORS = {
             0x9A4DFF, 0x5B6CFF, 0x2FA8F0, 0x22D3C5, 0x35C759, 0xA8E02A, 0xFFD23A, 0xFF8A1F, 0xF0353F, 0xFF5CA8, 0xF2F2F5, 0x55555F
     };
+    /** Nach den Farben kommen die bewegten Designs. */
+    public static final int FIRST_DESIGN = COLORS.length * 3;
     private static final String PACK = "Nx-Farben";
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("nxfarben.json");
     /** Gruppe -> Farbe * 3 + Stufe. Fehlt die Gruppe, sieht sie normal aus. */
@@ -115,7 +117,7 @@ public final class Paints {
             JsonObject root = new Gson().fromJson(Files.readString(FILE), JsonObject.class);
             for (Group group : GROUPS) {
                 JsonElement value = root == null ? null : root.get(group.id());
-                if (value != null && value.getAsInt() >= 0 && value.getAsInt() < COLORS.length * 3) {
+                if (value != null && value.getAsInt() >= 0 && value.getAsInt() < FIRST_DESIGN + Designs.COUNT) {
                     CHOSEN.put(group.id(), value.getAsInt());
                 }
             }
@@ -183,8 +185,18 @@ public final class Paints {
         return Minecraft.class.getResourceAsStream("/assets/minecraft/textures/" + path);
     }
 
+    /** Nur Bilder von Items und Blöcken können sich bewegen, und nur wenn sie es nicht schon selbst tun. */
+    private static boolean movable(String texture) throws IOException {
+        if (!texture.startsWith("item/") && !texture.startsWith("block/")) {
+            return false;
+        }
+        try (InputStream meta = open(texture + ".png.mcmeta")) {
+            return meta == null;
+        }
+    }
+
     /** Umgefärbtes Bild oder null, wenn es das Bild nicht gibt. */
-    private static NativeImage paint(String texture, boolean wood, int choice) throws IOException {
+    private static NativeImage paint(String texture, boolean wood, int choice, int frames) throws IOException {
         try (InputStream in = open(texture + ".png")) {
             if (in == null) {
                 return null;
@@ -194,6 +206,9 @@ public final class Paints {
                 return image;
             }
             boolean keep = wood && !texture.contains("golden") && !texture.contains("wooden");
+            if (choice >= FIRST_DESIGN) {
+                return Designs.paint(image, choice - FIRST_DESIGN, frames, keep ? Paints::isWood : null);
+            }
             float min = 1;
             float max = 0;
             for (int pass = 0; pass < 2; pass++) {
@@ -222,12 +237,13 @@ public final class Paints {
     public static Identifier preview(Group group, int choice) {
         return PREVIEWS.computeIfAbsent(group.id() + "_" + (choice + 1), key -> {
             try {
-                NativeImage image = paint(group.textures().getFirst(), group.wood(), choice);
+                boolean moving = choice >= FIRST_DESIGN && movable(group.textures().getFirst());
+                NativeImage image = paint(group.textures().getFirst(), group.wood(), choice, moving ? Designs.FRAMES : 1);
                 if (image == null) {
                     return null;
                 }
                 Identifier id = NxClient.id("farbe/" + key);
-                SIZES.put(id, new int[]{image.getWidth(), image.getHeight()});
+                SIZES.put(id, new int[]{image.getWidth(), moving ? image.getHeight() / Designs.FRAMES : image.getHeight(), image.getHeight()});
                 Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "Nx Farbe " + key, image));
                 return id;
             } catch (IOException e) {
@@ -300,7 +316,8 @@ public final class Paints {
                 continue;
             }
             for (String texture : group.textures()) {
-                try (NativeImage image = paint(texture, group.wood(), choice)) {
+                boolean moving = choice >= FIRST_DESIGN && movable(texture);
+                try (NativeImage image = paint(texture, group.wood(), choice, moving ? Designs.FRAMES : 1)) {
                     if (image == null) {
                         continue;
                     }
@@ -310,6 +327,8 @@ public final class Paints {
                     try (InputStream meta = open(texture + ".png.mcmeta")) {
                         if (meta != null) {
                             Files.write(file.resolveSibling(file.getFileName() + ".mcmeta"), meta.readAllBytes());
+                        } else if (moving) {
+                            Files.writeString(file.resolveSibling(file.getFileName() + ".mcmeta"), Designs.META);
                         }
                     }
                 }

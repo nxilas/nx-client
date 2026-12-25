@@ -48,5 +48,7 @@ Der Nx Client hat einen eigenen Ordner: `%appdata%\.nxclient`. Deine normalen We
 - **HUD:** FPS, Koordinaten, Ping, Tastenanzeige, Rüstung, Tränke. Mit „HUD ordnen“ verschiebst du alles mit der Maus.
 - **Optik:** Zoom, Fullbright, eigener Startbildschirm. Frag auf Servern nach, ob Fullbright erlaubt ist.
 - **Shulker-Vorschau:** Zeig im Inventar auf eine Shulker-Box und du siehst alles, was drin ist.
+- **Shader:** im Nx Menü unter Shader. Neun eigene, dazu bekannte Packs wie Complementary und BSL (lädt Iris und Sodium von Modrinth, danach einmal neu starten).
+- **Item-Designs:** im Nx Menü unter Farben, z. B. Galaxie, Lava oder Regenbogen, bewegt und pro Gegenstand wählbar.
 - **Partikel:** Totem, Totem-Animation, Raketen, Explosionen, Treffer und Tränke einzeln ausschalten.
 - **Bewegung und Kampf (nur in deiner eigenen Einzelspielerwelt):** Fliegen, Speed, Hoch springen, Kein Fallschaden, Unsterblich, Mehr Reichweite, Mace durch Netze, Schnell abbauen.

@@ -43,6 +43,8 @@ namespace NxLauncher
         private int count;
         private int color;
         public Texture Tex;
+        /// <summary>Durchsichtig und mit weichen Kanten zeichnen. Erst nach allem anderen benutzen.</summary>
+        public bool Soft;
         private float jointX;
         private float jointY;
         private bool bent;
@@ -131,6 +133,11 @@ namespace NxLauncher
             float sideX = x * cosYaw + z * sinYaw;
             float back = -x * sinYaw + z * cosYaw;
             float down = y * (1 - pitch * pitch / 2) - back * pitch;
+            if (Soft)
+            {
+                // Der Kreis ist etwas zum Betrachter gekippt, sonst sieht man das Muster nicht.
+                down -= back * 0.15F;
+            }
             float far = back + y * pitch;
             // Einfaches Licht: oben hell, vorne mittel, an der Seite dunkler.
             float light = 0.55F + 0.45F * Math.Max(0F, -ny * 0.7F + Math.Abs(nx * cosYaw + nz * sinYaw) * 0.25F
@@ -146,6 +153,54 @@ namespace NxLauncher
             }
         }
 
+        /// <summary>Mittelt sechs Punkte pro Pixel, weil der liegende Kreis sehr flach zu sehen ist.</summary>
+        private void Blend(float[] a, float[] b, float[] c, float area, int x0, int x1, int y0, int y1)
+        {
+            const int taps = 6;
+            float strength = ((color >> 24) & 255) / 255F / taps;
+            for (int y = y0; y <= y1; y++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    int at = y * Width + x;
+                    float alpha = 0;
+                    for (int k = 0; k < taps; k++)
+                    {
+                        float px = x + (k % 2) * 0.5F - 0.25F;
+                        float py = y + (k + 0.5F) / taps - 0.5F;
+                        float w1 = ((px - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (py - a[1])) / area;
+                        float w2 = ((b[0] - a[0]) * (py - a[1]) - (px - a[0]) * (b[1] - a[1])) / area;
+                        if (w1 < 0 || w2 < 0 || w1 + w2 > 1)
+                        {
+                            continue;
+                        }
+                        float w0 = 1 - w1 - w2;
+                        if (a[2] * w0 + b[2] * w1 + c[2] * w2 >= depth[at])
+                        {
+                            continue;
+                        }
+                        int u = Math.Max(0, Math.Min(Tex.Width - 1, (int)((a[3] * w0 + b[3] * w1 + c[3] * w2) * Tex.Width)));
+                        int v = Math.Max(0, Math.Min(Tex.Height - 1, (int)((a[4] * w0 + b[4] * w1 + c[4] * w2) * Tex.Height)));
+                        alpha += (Tex.Data[v * Tex.Width + u] >> 24) & 255;
+                    }
+                    if (alpha <= 0)
+                    {
+                        continue;
+                    }
+                    alpha = Math.Min(1F, alpha * strength / 255F * 2.1F);
+                    int old = Pixels[at];
+                    float below = ((old >> 24) & 255) / 255F * (1 - alpha);
+                    float sum = alpha + below;
+                    int result = (int)(sum * 255);
+                    for (int shift = 16; shift >= 0; shift -= 8)
+                    {
+                        result = (result << 8) | Math.Min(255, (int)((((color >> shift) & 255) * alpha + ((old >> shift) & 255) * below) / sum));
+                    }
+                    Pixels[at] = result;
+                }
+            }
+        }
+
         private void Triangle(float[] a, float[] b, float[] c)
         {
             float area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
@@ -157,6 +212,11 @@ namespace NxLauncher
             int x1 = (int)Math.Min(Width - 1F, Math.Max(a[0], Math.Max(b[0], c[0])) + 1F);
             int y0 = (int)Math.Max(0F, Math.Min(a[1], Math.Min(b[1], c[1])));
             int y1 = (int)Math.Min(Height - 1F, Math.Max(a[1], Math.Max(b[1], c[1])) + 1F);
+            if (Soft)
+            {
+                Blend(a, b, c, area, x0, x1, y0, y1);
+                return;
+            }
             for (int y = y0; y <= y1; y++)
             {
                 for (int x = x0; x <= x1; x++)
@@ -447,7 +507,6 @@ namespace NxLauncher
         private const int GoldStar = 9;
         private const int Bar = 10;
         private const int BandedOrb = 11;
-        private const int Rune = 12;
         private static readonly float[] Blink = { 0.35F, 0.65F, 0.9F, 1.1F, 1.1F, 0.9F, 0.65F, 0.35F };
 
         private readonly FigureMesh mesh;
@@ -467,7 +526,6 @@ namespace NxLauncher
             {
                 case "orbit": a.Planets(t, tint, pale); break;
                 case "helix": a.Helix(t, tint, pale); break;
-                case "feet": a.Circle(t, tint, pale); break;
                 case "rain": a.Cloud(t, Rgb(0xC9CCD0)); a.Rain(t, tint); break;
                 case "cloud": a.Cloud(t, pale); break;
                 case "sparks": a.Stars(t, Star, tint); break;
@@ -521,19 +579,52 @@ namespace NxLauncher
             }
         }
 
-        /// <summary>Runenkreis am Boden mit aufsteigenden Funken.</summary>
-        private void Circle(float t, int tint, int pale)
+        /// <summary>Runder Runenkreis, gleich wie im Spiel: zwei Ringe und aufsteigende Zeichen.</summary>
+        public static void Circle(FigureMesh mesh, Texture circle, int rgb, float t)
         {
-            float a = t * 0.02F;
-            float[] u = { Cos(a), 0, Sin(a) };
-            float[] v = { -Sin(a), 0, Cos(a) };
-            Sprite(0, 32, 32, 0, 0.5F, 0, u, v, 1.0F, 1, tint);
-            for (int k = 0; k < 6; k++)
+            mesh.Tex = circle;
+            mesh.Soft = true;
+            // Etwas dunkler als im Spiel, weil die Figur auf hellem Schnee steht.
+            int tint = FigureMesh.Shade(rgb, 0.72F);
+            int pale = FigureMesh.Shade(rgb, 0.95F);
+            var a = new FigureAura(mesh);
+            a.Flat(0, 0, t * 0.012F, 0.35F, tint);
+            a.Flat(512, 0, -t * 0.02F, 0.5F, pale);
+            for (int k = 0; k < 9; k++)
             {
-                float h = (t * 0.18F + k * 3.7F) % 14;
-                float b = k * Turn / 6 + 0.3F;
-                Standing(Rune + k % 2, b, 12.5F, h + 2, 0.55F * Sin((h + 1) / 15 * Turn / 2), 0, 0, pale);
+                float h = (t * 0.13F + k * 5.3F) % 17;
+                float b = k * Turn / 9 + Sin(t * 0.03F + k) * 0.12F;
+                float part = Sin(h / 17 * Turn / 2);
+                int cell = k % 3;
+                float size = (cell == 0 ? 1.5F : 1.9F) * part;
+                float x = Cos(b) * 13;
+                float z = Sin(b) * 13;
+                float ux = -Sin(b) * size;
+                float uz = Cos(b) * size;
+                int color = ((cell == 0 ? pale : tint) & 0xFFFFFF) | ((int)(255 * part) << 24);
+                a.SoftPoint(x - ux, h + 1.5F + size, z - uz, cell * 256, 512, color);
+                a.SoftPoint(x - ux, h + 1.5F - size, z - uz, cell * 256, 768, color);
+                a.SoftPoint(x + ux, h + 1.5F - size, z + uz, cell * 256 + 256, 768, color);
+                a.SoftPoint(x + ux, h + 1.5F + size, z + uz, cell * 256 + 256, 512, color);
             }
+            mesh.Soft = false;
+        }
+
+        private void Flat(float tx, float ty, float angle, float h, int color)
+        {
+            for (int k = 0; k < 4; k++)
+            {
+                float cx = k < 2 ? -1 : 1;
+                float cz = k == 0 || k == 3 ? -1 : 1;
+                float x = (cx * Cos(angle) - cz * Sin(angle)) * 16.5F;
+                float z = (cx * Sin(angle) + cz * Cos(angle)) * 16.5F;
+                SoftPoint(x, h, z, tx + (cx + 1) * 256, ty + (cz + 1) * 256, color);
+            }
+        }
+
+        private void SoftPoint(float x, float h, float z, float tu, float tv, int color)
+        {
+            mesh.Vertex(x / 16, (24 - h) / 16, z / 16, tu / 1024, tv / 1024, color, 0, -1, 0);
         }
 
         private void Cloud(float t, int color)

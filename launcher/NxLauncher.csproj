@@ -8,7 +8,7 @@
     <RootNamespace>NxLauncher</RootNamespace>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <BuildNumber Condition="'$(BuildNumber)' == ''">0</BuildNumber>
-    <Version>2.21.0.$(BuildNumber)</Version>
+    <Version>2.22.0.$(BuildNumber)</Version>
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
@@ -29,6 +29,7 @@
     <EmbeddedResource Include="../src/main/resources/assets/nxclient/textures/auraparts.png" LogicalName="auraparts.png" />
     <EmbeddedResource Include="../src/main/resources/assets/nxclient/hats.txt" LogicalName="hats.txt" />
     <EmbeddedResource Include="hero.png" LogicalName="hero.png" />
+    <EmbeddedResource Include="auracircle.png" LogicalName="auracircle.png" />
     <EmbeddedResource Include="logo.png" LogicalName="logo.png" />
     <EmbeddedResource Include="icons.png" LogicalName="icons.png" />
     <EmbeddedResource Include="skins.txt" LogicalName="skins.txt" />

@@ -16,6 +16,7 @@ import java.io.InputStream;
  */
 final class Auras {
     static final Identifier TEXTURE = NxClient.id("textures/auraparts.png");
+    static final Identifier CIRCLE = NxClient.id("textures/auracircle.png");
     private static final int SIZE = 64;
     private static final int FULL_LIGHT = 0xF000F0;
     private static final float TURN = (float) (Math.PI * 2);
@@ -32,7 +33,6 @@ final class Auras {
     private static final int STAR = 1;
     private static final int BAR = 10;
     private static final int BANDED_ORB = 11;
-    private static final int RUNE = 12;
 
     private static final float[] BLINK = {0.35F, 0.65F, 0.9F, 1.1F, 1.1F, 0.9F, 0.65F, 0.35F};
     private static boolean[][] filled;
@@ -61,7 +61,6 @@ final class Auras {
         switch (shape) {
             case "orbit" -> a.planets(t, tint, pale);
             case "helix" -> a.helix(t, tint, pale);
-            case "feet" -> a.circle(t, tint, pale);
             case "rain" -> {
                 a.cloud(t, 0xFFC9CCD0);
                 a.rain(t, tint);
@@ -105,17 +104,61 @@ final class Auras {
         }
     }
 
-    /** Runenkreis am Boden mit aufsteigenden Funken. */
-    private void circle(float t, int tint, int pale) {
-        float a = t * 0.02F;
-        float[] u = {cos(a), 0, sin(a)};
-        float[] v = {-sin(a), 0, cos(a)};
-        sprite(0, 32, 32, 0, 0.5F, 0, u, v, 1.0F, 1, tint);
-        for (int k = 0; k < 6; k++) {
-            float h = (t * 0.18F + k * 3.7F) % 14;
-            float b = k * TURN / 6 + 0.3F;
-            standing(RUNE + k % 2, b, 12.5F, h + 2, 0.55F * sin((h + 1) / 15 * TURN / 2), 0, 0, pale);
+    /**
+     * Runder Runenkreis am Boden: zwei Ringe, die sich gegeneinander drehen, ein sanfter Lichtschein am Rand
+     * und kleine leuchtende Zeichen, die aufsteigen. Eigenes, fein aufgelöstes Bild mit weichen Kanten.
+     */
+    static void circle(PoseStack.Pose pose, VertexConsumer out, String id, float t) {
+        int rgb = id.endsWith("_black") ? 0x5C5866 : Look.rgb(id);
+        int tint = 0xFF000000 | HatShapes.shade(rgb, 1.15F);
+        int pale = 0xFF000000 | HatShapes.shade(rgb, 1.4F);
+        Auras a = new Auras(pose, out, FULL_LIGHT);
+        a.flat(0, 0, t * 0.012F, 0.35F, tint);
+        a.flat(512, 0, -t * 0.02F, 0.5F, pale);
+        int steps = 48;
+        for (int k = 0; k < steps; k++) {
+            float b = k * TURN / steps;
+            float c = (k + 1) * TURN / steps;
+            float high = 5.5F + 1.2F * sin(t * 0.07F + k * TURN * 3 / steps);
+            float next = 5.5F + 1.2F * sin(t * 0.07F + (k + 1) * TURN * 3 / steps);
+            int glow = tint & 0xFFFFFF | 0x78000000;
+            a.soft(cos(b) * 15, 0.3F, sin(b) * 15, 780, 767, glow);
+            a.soft(cos(b) * 15, high, sin(b) * 15, 780, 516, glow);
+            a.soft(cos(c) * 15, next, sin(c) * 15, 1010, 516, glow);
+            a.soft(cos(c) * 15, 0.3F, sin(c) * 15, 1010, 767, glow);
         }
+        for (int k = 0; k < 9; k++) {
+            float h = (t * 0.13F + k * 5.3F) % 17;
+            float b = k * TURN / 9 + sin(t * 0.03F + k) * 0.12F;
+            float part = sin(h / 17 * TURN / 2);
+            int cell = k % 3;
+            float size = (cell == 0 ? 1.5F : 1.9F) * part;
+            float x = cos(b) * 13;
+            float z = sin(b) * 13;
+            float ux = -sin(b) * size;
+            float uz = cos(b) * size;
+            int color = (cell == 0 ? pale : tint) & 0xFFFFFF | Math.round(255 * part) << 24;
+            a.soft(x - ux, h + 1.5F + size, z - uz, cell * 256, 512, color);
+            a.soft(x - ux, h + 1.5F - size, z - uz, cell * 256, 768, color);
+            a.soft(x + ux, h + 1.5F - size, z + uz, cell * 256 + 256, 768, color);
+            a.soft(x + ux, h + 1.5F + size, z + uz, cell * 256 + 256, 512, color);
+        }
+    }
+
+    /** Liegende, gedrehte Fläche mit einem Feld von 512 x 512 aus dem Kreisbild. */
+    private void flat(float tx, float ty, float angle, float h, int color) {
+        for (int k = 0; k < 4; k++) {
+            float cx = k < 2 ? -1 : 1;
+            float cz = k == 0 || k == 3 ? -1 : 1;
+            float x = (cx * cos(angle) - cz * sin(angle)) * 16.5F;
+            float z = (cx * sin(angle) + cz * cos(angle)) * 16.5F;
+            soft(x, h, z, tx + (cx + 1) * 256, ty + (cz + 1) * 256, color);
+        }
+    }
+
+    private void soft(float x, float h, float z, float tu, float tv, int color) {
+        CosmeticsLayer.vertex(this.pose, this.out, x / 16, (24 - h) / 16, z / 16, tu / 1024, tv / 1024, this.light, color,
+                0, -1, 0);
     }
 
     private void cloud(float t, int color) {

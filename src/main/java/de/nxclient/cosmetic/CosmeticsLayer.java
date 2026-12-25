@@ -70,6 +70,11 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
     private static void aura(PoseStack poseStack, SubmitNodeCollector collector, int light, String id,
                              AvatarRenderState state) {
         float time = state.ageInTicks;
+        if (Look.shape(id).equals("feet")) {
+            collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(Auras.CIRCLE),
+                    (pose, out) -> Auras.circle(pose, out, id, time));
+            return;
+        }
         collector.submitCustomGeometry(poseStack, RenderTypes.entityCutoutNoCull(Auras.TEXTURE),
                 (pose, out) -> Auras.draw(pose, out, id, time, light));
     }

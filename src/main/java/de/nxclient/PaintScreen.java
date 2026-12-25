@@ -16,6 +16,9 @@ public class PaintScreen extends Screen {
     private static final int ROW = 20;
     private static final int HEAD = 24;
     private static final int SWATCH = 14;
+    private static final int DESIGN_W = 31;
+    private static final int DESIGN_H = 22;
+    private static boolean designs = true;
 
     private static int selected;
     private final Screen parent;
@@ -47,6 +50,19 @@ public class PaintScreen extends Screen {
         return left() + LIST + 14;
     }
 
+    private int tabX(int i) {
+        return left() + 56 + i * 61;
+    }
+
+    /** Zwei Reihen mit je fünf Designs. */
+    private int designX(int i) {
+        return colorX() + i % 5 * 37;
+    }
+
+    private int designY(int i) {
+        return top() + 122 + i / 5 * 24;
+    }
+
     private int swatchX(int choice) {
         return colorX() + choice / 3 * (SWATCH + 1);
     }
@@ -68,7 +84,7 @@ public class PaintScreen extends Screen {
         int x = left();
         int y = top();
         Ui.panel(g, x, y, W, H);
-        g.drawString(this.font, Lang.t("Farben", "Colors"), x + 8, y + 9, Ui.TEXT, true);
+        g.drawString(this.font, "Items", x + 10, y + 9, Ui.TEXT, true);
         if (!this.message.isEmpty() || Paints.changed()) {
             String text = this.message.isEmpty() ? Lang.t("Noch nicht übernommen", "Not applied yet") : this.message;
             g.drawString(this.font, text, x + W - 8 - this.font.width(text), y + 9, Ui.ACCENT, true);
@@ -95,13 +111,32 @@ public class PaintScreen extends Screen {
         int choice = Paints.get(group);
         int cx = colorX();
         g.drawString(this.font, group.title(), cx, ly + 2, Ui.TEXT, true);
+        // Beim Draufzeigen steht der Name vom Design unter der Vorschau.
+        int named = choice - Paints.FIRST_DESIGN;
+        for (int i = 0; designs && i < Designs.COUNT; i++) {
+            if (Ui.inside(mouseX, mouseY, designX(i), designY(i), DESIGN_W, DESIGN_H)) {
+                named = i;
+            }
+        }
+        int shown = designs && named >= 0 ? Paints.FIRST_DESIGN + named : choice;
         for (int i = 0; i < 2; i++) {
             int bx = cx + i * 91;
             Ui.card(g, bx, ly + 14, 88, 80, 7, Ui.LINE, Ui.ROW);
-            picture(g, group, i == 0 ? -1 : choice, bx + 12, ly + 16, 64);
-            Ui.centered(g, i == 0 ? Lang.t("Vorher", "Before") : Lang.t("Nachher", "After"), bx + 44, ly + 84, Ui.MUTED);
+            picture(g, group, i == 0 ? -1 : shown, bx + 12, ly + 16, 64);
+            Ui.centered(g, i == 0 ? Lang.t("Vorher", "Before") : named >= 0 ? Designs.name(named) : Lang.t("Nachher", "After"), bx + 44, ly + 84, Ui.MUTED);
         }
-        for (int i = 0; i < Paints.COLORS.length * 3; i++) {
+        for (int i = 0; i < 2; i++) {
+            boolean on = designs == (i == 1);
+            Ui.round(g, tabX(i), y + 5, 58, 15, 6, on ? Ui.ACCENT_DARK : Ui.inside(mouseX, mouseY, tabX(i), y + 5, 58, 15) ? Ui.ROW_HOVER : Ui.ROW);
+            Ui.centered(g, i == 0 ? Lang.t("Farben", "Colors") : "Designs", tabX(i) + 29, y + 9, on ? Ui.TEXT : Ui.MUTED);
+        }
+        for (int i = 0; designs && i < Designs.COUNT; i++) {
+            boolean hover = Ui.inside(mouseX, mouseY, designX(i), designY(i), DESIGN_W, DESIGN_H);
+            boolean on = Paints.FIRST_DESIGN + i == choice;
+            Ui.card(g, designX(i), designY(i), DESIGN_W, DESIGN_H, 6, on ? Ui.ACCENT : hover ? Ui.MUTED : Ui.LINE, on ? Ui.ACCENT_DARK : Ui.ROW);
+            picture(g, group, Paints.FIRST_DESIGN + i, designX(i) + (DESIGN_W - 18) / 2, designY(i) + 2, 18);
+        }
+        for (int i = 0; !designs && i < Paints.COLORS.length * 3; i++) {
             int sx = swatchX(i);
             int sy = swatchY(i);
             boolean on = i == choice;
@@ -130,11 +165,14 @@ public class PaintScreen extends Screen {
         boolean shield = group.id().equals("shield");
         int side = Math.min(s[0], s[1]);
         int unit = Math.max(1, s[0] / 64);
+        // Bewegte Designs haben mehrere Bilder untereinander.
+        int frames = s[2] / s[1];
+        float step = frames < 2 ? 0 : (float) (System.currentTimeMillis() / 100 % frames) * s[1];
         int sw = shield ? 12 * unit : side;
         int sh = shield ? 22 * unit : side;
         int w = shield ? size * 12 / 22 : size;
-        g.blit(RenderPipelines.GUI_TEXTURED, id, x + (size - w) / 2, y, shield ? unit : 0, shield ? unit : 0, w, size,
-                sw, sh, s[0], s[1]);
+        g.blit(RenderPipelines.GUI_TEXTURED, id, x + (size - w) / 2, y, shield ? unit : 0, (shield ? unit : 0) + step, w, size,
+                sw, sh, s[0], s[2]);
     }
 
     @Override
@@ -155,7 +193,21 @@ public class PaintScreen extends Screen {
             return true;
         }
         Paints.Group group = Paints.GROUPS.get(selected);
-        for (int i = 0; i < Paints.COLORS.length * 3; i++) {
+        for (int i = 0; i < 2; i++) {
+            if (Ui.inside(mx, my, tabX(i), top() + 5, 58, 15)) {
+                designs = i == 1;
+                Ui.click();
+                return true;
+            }
+        }
+        for (int i = 0; designs && i < Designs.COUNT; i++) {
+            if (Ui.inside(mx, my, designX(i), designY(i), DESIGN_W, DESIGN_H)) {
+                Paints.set(group, Paints.FIRST_DESIGN + i);
+                Ui.click();
+                return true;
+            }
+        }
+        for (int i = 0; !designs && i < Paints.COLORS.length * 3; i++) {
             if (Ui.inside(mx, my, swatchX(i), swatchY(i), SWATCH, SWATCH)) {
                 Paints.set(group, i);
                 Ui.click();
