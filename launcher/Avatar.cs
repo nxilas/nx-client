@@ -236,12 +236,14 @@ namespace NxLauncher
         }
 
         /// <summary>Zeichnet die Figur in das Bild. time zählt 20 Schritte pro Sekunde, wie im Spiel.</summary>
+        public readonly FigurePose Pose = new FigurePose();
+
         public void Render(Bitmap target, float time)
         {
             // Größeres Bild = schärfere Figur, die Aufteilung bleibt gleich.
             float zoom = target.Width / (float)Width;
-            var mesh = new FigureMesh(target.Width, target.Height, 24F, 0.06F, 62F * zoom, 85F * zoom, 99F * zoom);
-            FigureParts.Skin(mesh, skin, slim);
+            var mesh = new FigureMesh(target.Width, target.Height, Pose.Yaw, 0.06F, 62F * zoom, 85F * zoom, 99F * zoom);
+            FigureParts.Skin(mesh, skin, slim, Pose);
             if (cape != null)
             {
                 FigureParts.Cape(mesh, cape, time);
@@ -260,7 +262,9 @@ namespace NxLauncher
             HatBox[] boxes;
             if (hats.TryGetValue(Shape(hat), out boxes))
             {
+                FigureParts.Head(mesh, Pose);
                 FigureParts.Hat(mesh, cloth, boxes, ColorOf(hat));
+                mesh.Straight();
             }
             if (aura != "")
             {

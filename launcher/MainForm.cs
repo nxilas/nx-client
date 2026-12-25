@@ -102,7 +102,7 @@ namespace NxLauncher
                 await ShowFigure();
             };
 
-            serverCard = new NxBox(Color.FromArgb(222, Theme.Side), 18) { Bounds = new Rectangle(524, 24, 282, 200) };
+            serverCard = new NxBox(Color.FromArgb(236, Theme.Side), 18) { Bounds = new Rectangle(524, 24, 282, 200) };
             serverCard.Controls.Add(Theme.Text(L.T("Schnell beitreten", "Quick Join"), Theme.Light, 12F, true, 11, 12, 170, 28));
             Button refresh = Theme.Button(L.T("Neu laden", "Refresh"), Theme.Row, 190, 12, 80, 26);
             refresh.Font = new Font("Segoe UI", 8.5F);

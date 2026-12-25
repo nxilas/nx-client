@@ -43,6 +43,10 @@ namespace NxLauncher
         private int count;
         private int color;
         public Texture Tex;
+        private float jointX;
+        private float jointY;
+        private bool bent;
+        private float cosX = 1F, sinX, cosY = 1F, sinY, cosZ = 1F, sinZ;
 
         public FigureMesh(int width, int height, float yaw, float pitch, float scale, float originX, float originY)
         {
@@ -61,6 +65,38 @@ namespace NxLauncher
             this.scale = scale;
             this.originX = originX;
             this.originY = originY;
+        }
+
+        /// <summary>Alles danach dreht sich um das Gelenk bei x/y (in Pixeln am Spieler). Winkel im Bogenmaß.</summary>
+        public void Joint(float x, float y, float turnX, float turnY, float turnZ)
+        {
+            jointX = x / 16F;
+            jointY = y / 16F;
+            bent = turnX != 0F || turnY != 0F || turnZ != 0F;
+            cosX = (float)Math.Cos(turnX);
+            sinX = (float)Math.Sin(turnX);
+            cosY = (float)Math.Cos(turnY);
+            sinY = (float)Math.Sin(turnY);
+            cosZ = (float)Math.Cos(turnZ);
+            sinZ = (float)Math.Sin(turnZ);
+        }
+
+        public void Straight()
+        {
+            bent = false;
+        }
+
+        private void Bend(ref float x, ref float y, ref float z)
+        {
+            float a = y * cosX - z * sinX;
+            z = y * sinX + z * cosX;
+            y = a;
+            a = x * cosZ - y * sinZ;
+            y = x * sinZ + y * cosZ;
+            x = a;
+            a = x * cosY + z * sinY;
+            z = -x * sinY + z * cosY;
+            x = a;
         }
 
         public static int Rgb(int rgb)
@@ -83,6 +119,15 @@ namespace NxLauncher
 
         public void Vertex(float x, float y, float z, float u, float v, int tint, float nx, float ny, float nz)
         {
+            if (bent)
+            {
+                x -= jointX;
+                y -= jointY;
+                Bend(ref x, ref y, ref z);
+                x += jointX;
+                y += jointY;
+                Bend(ref nx, ref ny, ref nz);
+            }
             float sideX = x * cosYaw + z * sinYaw;
             float back = -x * sinYaw + z * cosYaw;
             float down = y * (1 - pitch * pitch / 2) - back * pitch;
@@ -151,30 +196,56 @@ namespace NxLauncher
         }
     }
 
+    /// <summary>Haltung der Figur. Yaw in Grad, der Rest im Bogenmaß.</summary>
+    internal sealed class FigurePose
+    {
+        public float Yaw = 24F;
+        public float HeadX;
+        public float HeadY;
+        public float Arms;
+        public float Swing;
+    }
+
     /// <summary>Zeichnet Körper, Cape, Flügel und Hut. Gleiche Formen wie im Spiel.</summary>
     internal static class FigureParts
     {
-        public static void Skin(FigureMesh mesh, Texture skin, bool slim)
+        public static void Skin(FigureMesh mesh, Texture skin, bool slim, FigurePose pose)
         {
             mesh.Tex = skin;
             bool old = skin.Height * 2 == skin.Width;
             int arm = slim && !old ? 3 : 4;
+            Head(mesh, pose);
             Part(mesh, -4, -8, -4, 8, 8, 8, 0, 0, 0F);
+            Part(mesh, -4, -8, -4, 8, 8, 8, 32, 0, 0.5F);
+            mesh.Straight();
             Part(mesh, -4, 0, -2, 8, 12, 4, 16, 16, 0F);
-            Part(mesh, -4 - arm, 0, -2, arm, 12, 4, 40, 16, 0F);
-            Part(mesh, 4, 0, -2, arm, 12, 4, old ? 40 : 32, old ? 16 : 48, 0F);
             Part(mesh, -4, 12, -2, 4, 12, 4, 0, 16, 0F);
             Part(mesh, 0, 12, -2, 4, 12, 4, old ? 0 : 16, old ? 16 : 48, 0F);
-            Part(mesh, -4, -8, -4, 8, 8, 8, 32, 0, 0.5F);
-            if (old)
+            if (!old)
             {
-                return;
+                Part(mesh, -4, 0, -2, 8, 12, 4, 16, 32, 0.25F);
+                Part(mesh, -4, 12, -2, 4, 12, 4, 0, 32, 0.25F);
+                Part(mesh, 0, 12, -2, 4, 12, 4, 0, 48, 0.25F);
             }
-            Part(mesh, -4, 0, -2, 8, 12, 4, 16, 32, 0.25F);
-            Part(mesh, -4 - arm, 0, -2, arm, 12, 4, 40, 32, 0.25F);
-            Part(mesh, 4, 0, -2, arm, 12, 4, 48, 48, 0.25F);
-            Part(mesh, -4, 12, -2, 4, 12, 4, 0, 32, 0.25F);
-            Part(mesh, 0, 12, -2, 4, 12, 4, 0, 48, 0.25F);
+            mesh.Joint(-5, 2, pose.Swing, 0F, pose.Arms);
+            Part(mesh, -4 - arm, 0, -2, arm, 12, 4, 40, 16, 0F);
+            if (!old)
+            {
+                Part(mesh, -4 - arm, 0, -2, arm, 12, 4, 40, 32, 0.25F);
+            }
+            mesh.Joint(5, 2, -pose.Swing, 0F, -pose.Arms);
+            Part(mesh, 4, 0, -2, arm, 12, 4, old ? 40 : 32, old ? 16 : 48, 0F);
+            if (!old)
+            {
+                Part(mesh, 4, 0, -2, arm, 12, 4, 48, 48, 0.25F);
+            }
+            mesh.Straight();
+        }
+
+        /// <summary>Kopf und Hut drehen sich zusammen am Hals.</summary>
+        public static void Head(FigureMesh mesh, FigurePose pose)
+        {
+            mesh.Joint(0, 0, pose.HeadX, pose.HeadY, 0F);
         }
 
         /// <summary>Quader mit dem üblichen Skin-Aufbau. grow macht die zweite Ebene etwas größer.</summary>

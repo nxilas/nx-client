@@ -114,18 +114,25 @@ namespace NxLauncher
             g.SmoothingMode = before;
         }
 
-        /// <summary>Schriftzug mit runden Strichen für die linke Leiste.</summary>
-        public static Bitmap Logo()
+        public static void LogoStrokes(Graphics g, Color top, Color bottom)
         {
-            var image = new Bitmap(76, 40);
-            using (Graphics g = Graphics.FromImage(image))
-            using (var color = new LinearGradientBrush(new Rectangle(0, 0, 76, 40), Mix(Accent, Color.White, 0.75F), Accent, 90F))
+            using (var color = new LinearGradientBrush(new Rectangle(0, 0, 76, 40), top, bottom, 90F))
             using (var pen = new Pen(color, 7F) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.DrawLines(pen, new[] { new Point(8, 32), new Point(8, 8), new Point(30, 32), new Point(30, 8) });
                 g.DrawLine(pen, 45, 8, 67, 32);
                 g.DrawLine(pen, 67, 8, 45, 32);
+            }
+        }
+
+        /// <summary>Schriftzug mit runden Strichen für die linke Leiste.</summary>
+        public static Bitmap Logo()
+        {
+            var image = new Bitmap(76, 40);
+            using (Graphics g = Graphics.FromImage(image))
+            {
+                LogoStrokes(g, Mix(Accent, Color.White, 0.75F), Accent);
             }
             return image;
         }
@@ -260,19 +267,45 @@ namespace NxLauncher
         /// <summary>Ganz rund statt nur an den Ecken.</summary>
         public bool Full;
         protected bool Hover;
+        /// <summary>Weicher Übergang beim Draufzeigen, 0 bis 1.</summary>
+        protected float Heat;
+        private float sweep = 2F;
         private bool down;
+        private readonly Timer fade = new Timer { Interval = 16 };
 
         public NxButton()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
             FlatStyle = FlatStyle.Flat;
             FlatAppearance.BorderSize = 0;
+            fade.Tick += (s, e) =>
+            {
+                float goal = Hover ? 1F : 0F;
+                Heat += (goal - Heat) * 0.28F;
+                sweep += 0.05F;
+                if (Math.Abs(goal - Heat) < 0.02F && (!Glow || sweep > 1.4F))
+                {
+                    Heat = goal;
+                    fade.Stop();
+                }
+                Invalidate();
+            };
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                fade.Dispose();
+            }
+            base.Dispose(disposing);
         }
 
         protected override void OnMouseEnter(EventArgs e)
         {
             Hover = true;
-            Invalidate();
+            sweep = -0.2F;
+            fade.Start();
             base.OnMouseEnter(e);
         }
 
@@ -280,7 +313,7 @@ namespace NxLauncher
         {
             Hover = false;
             down = false;
-            Invalidate();
+            fade.Start();
             base.OnMouseLeave(e);
         }
 
@@ -303,9 +336,9 @@ namespace NxLauncher
             Graphics g = e.Graphics;
             Theme.Behind(g, this);
             Color color = Enabled ? BackColor : Theme.Mix(BackColor, Theme.Back, 0.5F);
-            if (Hover && Enabled)
+            if (Enabled)
             {
-                color = Theme.Mix(color, Color.White, 0.12F);
+                color = Theme.Mix(color, Color.White, 0.13F * Heat);
             }
             if (down)
             {
@@ -318,15 +351,36 @@ namespace NxLauncher
                 for (int k = 0; k < 8; k++)
                 {
                     var ring = RectangleF.Inflate(face, -k, -k);
-                    Theme.Round(g, Color.FromArgb(Hover ? 20 : 13, Theme.Mix(color, Color.White, 0.35F)), ring, ring.Height / 2);
+                    Theme.Round(g, Color.FromArgb((int)(13 + 11 * Heat), Theme.Mix(color, Color.White, 0.35F)), ring, ring.Height / 2);
                 }
                 face.Inflate(-8, -8);
             }
             float radius = Glow || Full ? face.Height / 2 : Math.Min(10F, face.Height * 0.32F);
-            using (var fade = new LinearGradientBrush(new RectangleF(0, face.Y - 1, Width, face.Height + 2),
+            using (var paint = new LinearGradientBrush(new RectangleF(0, face.Y - 1, Width, face.Height + 2),
                 Theme.Mix(color, Color.White, Glow ? 0.20F : 0.07F), Theme.Mix(color, Color.Black, Glow ? 0.10F : 0.04F), 90F))
             {
-                Theme.Round(g, fade, face, radius);
+                Theme.Round(g, paint, face, radius);
+            }
+            if (Glow && sweep > -0.2F && sweep < 1.3F)
+            {
+                // Lichtstreifen, der einmal über den Knopf läuft.
+                GraphicsState before = g.Save();
+                using (GraphicsPath shape = Theme.RoundPath(face, radius))
+                {
+                    g.SetClip(shape);
+                    float x = face.X + face.Width * sweep;
+                    var band = new RectangleF(x - 45, face.Y - 1, 90, face.Height + 2);
+                    using (var shine = new LinearGradientBrush(band, Color.Transparent, Color.Transparent, 0F))
+                    {
+                        shine.InterpolationColors = new ColorBlend
+                        {
+                            Colors = new[] { Color.FromArgb(0, Color.White), Color.FromArgb(70, Color.White), Color.FromArgb(0, Color.White) },
+                            Positions = new[] { 0F, 0.5F, 1F }
+                        };
+                        g.FillPolygon(shine, new[] { new PointF(x - 20, face.Y), new PointF(x + 42, face.Y), new PointF(x + 20, face.Bottom), new PointF(x - 42, face.Bottom) });
+                    }
+                }
+                g.Restore(before);
             }
             int press = 0;
             if (Glow)
@@ -443,9 +497,9 @@ namespace NxLauncher
         {
             Graphics g = e.Graphics;
             g.Clear(Theme.Side);
-            if (active || Hover)
+            if (active || Heat > 0F)
             {
-                Theme.Round(g, Theme.Mix(Theme.Side, active ? Theme.Accent : Color.White, active ? 0.38F : 0.06F),
+                Theme.Round(g, active ? Theme.Mix(Theme.Side, Theme.Accent, 0.38F + 0.10F * Heat) : Theme.Mix(Theme.Side, Color.White, 0.07F * Heat),
                     new RectangleF(10, 0, Width - 20, Height), 13);
             }
             Symbol(g, icon, active || Hover ? Theme.Light : Theme.Muted, 34, Height / 2F);
@@ -597,17 +651,40 @@ namespace NxLauncher
         }
     }
 
-    /// <summary>Startseite: gemalte Winterlandschaft, davor die eigene Figur und leiser Schnee.</summary>
+    /// <summary>
+    /// Startseite: Winterlandschaft aus mehreren Ebenen, die sich mit der Maus leicht verschieben. Davor steht die eigene
+    /// Figur. Sie schaut der Maus nach, lässt sich mit gedrückter Maus drehen und springt bei einem Klick.
+    /// </summary>
     internal sealed class HeroPanel : Panel, IBackdrop
     {
-        private const int Flakes = 46;
+        private const int Flakes = 60;
+        private const int Layers = 5;
+        private const int AuroraW = 150;
+        private const int AuroraH = 44;
+        /// <summary>Verschiebung der Ebenen in Einheiten. Der Boden bleibt stehen, der Himmel wandert am meisten.</summary>
+        private static readonly float[] Depth = { 3.2F, 2.6F, 1.8F, 1F, 0F };
 
         public readonly Avatar Figure = new Avatar();
-        private readonly Timer timer = new Timer { Interval = 66 };
-        private readonly float[] snow = NewSnow();
+        private readonly Timer timer = new Timer { Interval = 30 };
+        private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        private readonly Bitmap[] layers = new Bitmap[Layers];
+        private readonly Bitmap aurora = new Bitmap(AuroraW, AuroraH, PixelFormat.Format32bppPArgb);
+        private readonly int[] auroraPixels = new int[AuroraW * AuroraH];
+        /// <summary>Fertiges Bild ohne Bewegung, liegt hinter den runden Ecken der Bausteine.</summary>
         private Bitmap scene;
         private Bitmap figureImage;
+        private double last;
+        private double cost;
+        /// <summary>Zeit in Zwanzigstelsekunden, wie im Spiel.</summary>
         private float time;
+        private float lookX;
+        private float lookY;
+        private float turn;
+        private float turnGoal;
+        private float jump = 1F;
+        private bool dragging;
+        private bool moved;
+        private int dragX;
         private string info = "";
         private Control launch;
         private Control direct;
@@ -619,25 +696,16 @@ namespace NxLauncher
             timer.Tick += (s, e) =>
             {
                 // Nur bewegen, wenn man hinschaut. So kostet es beim Spielen keine Leistung.
+                double now = clock.Elapsed.TotalSeconds;
+                float step = (float)Math.Min(0.1, now - last);
+                last = now;
                 if (Visible && Form.ActiveForm != null)
                 {
-                    time += 1F;
-                    DrawFigure();
+                    Move(step);
                     Invalidate();
                 }
             };
             timer.Start();
-        }
-
-        private static float[] NewSnow()
-        {
-            var random = new Random(13);
-            var list = new float[Flakes * 4];
-            for (int i = 0; i < list.Length; i++)
-            {
-                list[i] = (float)random.NextDouble();
-            }
-            return list;
         }
 
         // ---------- Maße ----------
@@ -648,6 +716,9 @@ namespace NxLauncher
         /// <summary>Größe einer Einheit der Landschaft. Ein Skin-Pixel ist ungefähr doppelt so groß.</summary>
         private float Pixel { get { return Math.Max(3F, Math.Min(Height / 167F, Width / 200F)); } }
 
+        /// <summary>So viel breiter sind die Ebenen links und rechts, damit beim Verschieben kein Rand zu sehen ist.</summary>
+        private int Extra { get { return (int)(Pixel * 4); } }
+
         private Rectangle FigureArea
         {
             get
@@ -655,6 +726,16 @@ namespace NxLauncher
                 float zoom = Pixel / 2F;
                 int w = (int)(Avatar.Width * zoom);
                 return new Rectangle(CenterX - w / 2, Feet - (int)(Avatar.Feet * zoom), w, (int)(Avatar.Height * zoom));
+            }
+        }
+
+        /// <summary>Nur der Körper, zum Anfassen mit der Maus.</summary>
+        private Rectangle BodyArea
+        {
+            get
+            {
+                float p = Pixel;
+                return new Rectangle((int)(CenterX - p * 20), (int)(Feet - p * 66), (int)(p * 40), (int)(p * 68));
             }
         }
 
@@ -701,22 +782,142 @@ namespace NxLauncher
             Invalidate(true);
         }
 
+        // ---------- Bewegung ----------
+
+        private void Move(float seconds)
+        {
+            time += seconds * 20F;
+            Point mouse = PointToClient(Cursor.Position);
+            float ease = 1F - (float)Math.Exp(-seconds * 7);
+            lookX += (Limit((mouse.X - CenterX) / (Width * 0.5F)) - lookX) * ease;
+            lookY += (Limit((mouse.Y - (Feet - Pixel * 52)) / (Height * 0.5F)) - lookY) * ease;
+            if (!dragging && moved)
+            {
+                // Nach dem Loslassen dreht sich die Figur langsam wieder nach vorne.
+                turnGoal *= (float)Math.Exp(-seconds * 0.8F);
+            }
+            turn += (turnGoal - turn) * (1F - (float)Math.Exp(-seconds * 12));
+            jump = Math.Min(1F, jump + seconds / 0.75F);
+            Pose();
+            DrawFigure();
+        }
+
+        private static float Limit(float value)
+        {
+            return Math.Max(-1F, Math.Min(1F, value));
+        }
+
+        private void Pose()
+        {
+            FigurePose pose = Figure.Pose;
+            bool jumping = jump < 1F;
+            float smooth = jump * jump * (3 - 2 * jump);
+            pose.Yaw = 24F + turn + (jumping ? 360F * smooth : 0F);
+            // Der Kopf dreht sich zur Maus, aber nur so weit, wie ein Hals es kann.
+            double body = pose.Yaw * Math.PI / 180;
+            double want = -Math.Asin(lookX * 0.75F) - body;
+            want = Math.Atan2(Math.Sin(want), Math.Cos(want));
+            bool behind = Math.Abs(want) > 2.2;
+            pose.HeadY = jumping || behind ? 0F : (float)Math.Max(-0.85, Math.Min(0.85, want));
+            pose.HeadX = Math.Max(-0.4F, Math.Min(0.4F, lookY * 0.55F));
+            float breath = (float)Math.Sin(time * 0.09F);
+            pose.Arms = 0.05F + 0.025F * breath + (jumping ? 2.3F * (float)Math.Sin(jump * Math.PI) : 0F);
+            pose.Swing = 0.045F * (float)Math.Sin(time * 0.067F);
+        }
+
+        /// <summary>Höhe beim Springen in Einheiten.</summary>
+        private float Lift { get { return jump < 1F ? 4 * jump * (1 - jump) * 13F : 0F; } }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left && BodyArea.Contains(e.Location))
+            {
+                dragging = true;
+                moved = false;
+                dragX = e.X;
+            }
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (dragging && (moved || Math.Abs(e.X - dragX) > 3))
+            {
+                moved = true;
+                turnGoal -= (e.X - dragX) * 0.8F;
+                dragX = e.X;
+            }
+            Cursor = dragging || BodyArea.Contains(e.Location) ? Cursors.Hand : Cursors.Default;
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (dragging && !moved && jump >= 1F)
+            {
+                jump = 0F;
+            }
+            if (dragging)
+            {
+                // Volle Umdrehungen zählen nicht, sonst dreht sie sich später endlos zurück.
+                float full = (float)Math.Round(turnGoal / 360F) * 360F;
+                turnGoal -= full;
+                turn -= full;
+            }
+            dragging = false;
+        }
+
         // ---------- Zeichnen ----------
 
-        /// <summary>Malt die Landschaft einmal, danach wird nur noch das fertige Bild gezeigt.</summary>
+        /// <summary>Malt alle Ebenen einmal, danach werden nur noch die fertigen Bilder verschoben.</summary>
         private void PaintScene()
         {
+            float unit = Pixel;
+            int extra = Extra;
+            for (int i = 0; i < Layers; i++)
+            {
+                if (layers[i] != null)
+                {
+                    layers[i].Dispose();
+                }
+                layers[i] = new Bitmap(Width + extra * 2, Height, PixelFormat.Format32bppPArgb);
+                using (Graphics g = Graphics.FromImage(layers[i]))
+                {
+                    g.TranslateTransform(extra, 0);
+                    Scene.Paint(g, Width, Height, unit, CenterX / unit, Feet / unit, Theme.Accent, i);
+                }
+            }
             if (scene != null)
             {
                 scene.Dispose();
             }
-            float unit = Pixel;
             scene = new Bitmap(Width, Height, PixelFormat.Format32bppPArgb);
             using (Graphics g = Graphics.FromImage(scene))
             {
-                Scene.Paint(g, Width, Height, unit, CenterX / unit, Feet / unit, Theme.Accent);
+                for (int i = 0; i < Layers; i++)
+                {
+                    DrawLayer(g, i, 0);
+                }
             }
             DrawFigure();
+        }
+
+        private int Shift(int layer)
+        {
+            return (int)Math.Round(lookX * Depth[layer] * Pixel);
+        }
+
+        private void DrawLayer(Graphics g, int i, int shift)
+        {
+            // Nur der Streifen, in dem auf dieser Ebene wirklich etwas ist.
+            float line = Feet - 14 * Pixel;
+            int top = i == 0 ? 0 : (int)Math.Max(0, i == 1 ? line - 86 * Pixel : i == 2 ? line - 24 * Pixel : i == 3 ? line - 46 * Pixel : Feet - 74 * Pixel);
+            int bottom = i == 0 ? (int)(line + 6 * Pixel) : i == 4 ? Height : (int)Math.Min(Height, Feet + 8 * Pixel);
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            g.CompositingMode = i == 0 ? CompositingMode.SourceCopy : CompositingMode.SourceOver;
+            g.DrawImage(layers[i], new Rectangle(0, top, Width, bottom - top), Extra + shift, top, Width, bottom - top, GraphicsUnit.Pixel);
+            g.CompositingMode = CompositingMode.SourceOver;
         }
 
         private void DrawFigure()
@@ -745,6 +946,14 @@ namespace NxLauncher
             if (disposing)
             {
                 timer.Dispose();
+                aurora.Dispose();
+                foreach (Bitmap layer in layers)
+                {
+                    if (layer != null)
+                    {
+                        layer.Dispose();
+                    }
+                }
                 if (scene != null)
                 {
                     scene.Dispose();
@@ -780,36 +989,182 @@ namespace NxLauncher
                 g.Clear(BackColor);
                 return;
             }
-            PaintBackdrop(g);
+            double start = clock.Elapsed.TotalMilliseconds;
+            DrawLayer(g, 0, Shift(0));
+            DrawAurora(g);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            DrawStars(g);
+            DrawLayer(g, 1, Shift(1));
+            DrawLayer(g, 2, Shift(2));
+            DrawLayer(g, 3, Shift(3));
+            DrawSmoke(g);
             DrawSnow(g, 0, Flakes * 2 / 3, 1);
+            DrawLayer(g, 4, 0);
+            DrawLantern(g);
             DrawShadow(g);
-            Theme.DrawPixels(g, figureImage, FigureArea, new Rectangle(0, 0, figureImage.Width, figureImage.Height));
+            Rectangle area = FigureArea;
+            area.Y -= (int)(Lift * Pixel);
+            Theme.DrawPixels(g, figureImage, area, new Rectangle(0, 0, figureImage.Width, figureImage.Height));
             DrawSnow(g, Flakes * 2 / 3, Flakes, 2);
             DrawName(g);
             DrawInfo(g);
             base.OnPaint(e);
+            // Auf langsamen PCs weniger Bilder pro Sekunde statt Ruckeln.
+            cost += (clock.Elapsed.TotalMilliseconds - start - cost) * 0.1;
+            int interval = cost > 40 ? 90 : cost > 20 ? 60 : 30;
+            if (timer.Interval != interval)
+            {
+                timer.Interval = interval;
+            }
+        }
+
+        /// <summary>Polarlicht: klein gerechnet und weich vergrößert, das spart viel Leistung.</summary>
+        private void DrawAurora(Graphics g)
+        {
+            Color low = Theme.Mix(Color.FromArgb(70, 235, 200), Theme.Accent, 0.25F);
+            Color high = Theme.Mix(Theme.Accent, Color.White, 0.15F);
+            float t = time * 0.012F;
+            Array.Clear(auroraPixels, 0, auroraPixels.Length);
+            for (int band = 0; band < 2; band++)
+            {
+                for (int x = 0; x < AuroraW; x++)
+                {
+                    float u = x / (float)AuroraW;
+                    float foot = AuroraH * (0.62F + 0.24F * band) + 5F * (float)Math.Sin(u * 7 + t * 1.3F + band * 2) + 3F * (float)Math.Sin(u * 17 - t * 1.9F + band);
+                    float rays = 0.62F + 0.38F * (float)Math.Sin(u * 46 + t * 3.1F + 4 * Math.Sin(u * 9 - t));
+                    float power = rays * (0.5F + 0.5F * (float)Math.Sin(u * 5.2F - t * 0.7F + band * 1.7F)) * Math.Min(1F, Math.Min(u, 1 - u) * 6);
+                    if (power <= 0)
+                    {
+                        continue;
+                    }
+                    float tall = 16 + 12 * rays;
+                    for (int y = 0; y < AuroraH; y++)
+                    {
+                        float d = (foot - y) / tall;
+                        float a = d < -0.12F || d > 1 ? 0 : d < 0 ? (d + 0.12F) / 0.12F : (1 - d) * (1 - d);
+                        a = a * power * (band == 0 ? 0.55F : 0.72F);
+                        if (a <= 0.004F)
+                        {
+                            continue;
+                        }
+                        float mix = Math.Max(0F, Math.Min(1F, d * 1.5F));
+                        int at = y * AuroraW + x;
+                        int old = auroraPixels[at];
+                        // Vormultiplizierte Farben, darum einfach zusammenzählen.
+                        int alpha = Math.Min(190, ((old >> 24) & 255) + (int)(a * 255));
+                        int red = Math.Min(alpha, ((old >> 16) & 255) + (int)((low.R + (high.R - low.R) * mix) * a));
+                        int green = Math.Min(alpha, ((old >> 8) & 255) + (int)((low.G + (high.G - low.G) * mix) * a));
+                        int blue = Math.Min(alpha, (old & 255) + (int)((low.B + (high.B - low.B) * mix) * a));
+                        auroraPixels[at] = (alpha << 24) | (red << 16) | (green << 8) | blue;
+                    }
+                }
+            }
+            BitmapData data = aurora.LockBits(new Rectangle(0, 0, AuroraW, AuroraH), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
+            try
+            {
+                Marshal.Copy(auroraPixels, 0, data.Scan0, auroraPixels.Length);
+            }
+            finally
+            {
+                aurora.UnlockBits(data);
+            }
+            g.InterpolationMode = InterpolationMode.Bilinear;
+            g.DrawImage(aurora, new Rectangle(-Extra - Shift(0), 0, Width + Extra * 2, (int)(Feet - 26 * Pixel)), 0, 0, AuroraW - 1, AuroraH - 1, GraphicsUnit.Pixel);
+        }
+
+        /// <summary>Funkelnde Sterne und ab und zu eine Sternschnuppe.</summary>
+        private void DrawStars(Graphics g)
+        {
+            float p = Pixel;
+            float sky = Feet - 14 * p;
+            for (int i = 0; i < 26; i++)
+            {
+                float glow = 0.5F + 0.5F * (float)Math.Sin(time * (0.06F + 0.08F * Scene.Rnd(i, 1, 201)) + i * 2.4F);
+                float x = Scene.Rnd(i, 2, 201) * Width - Shift(0);
+                float y = Scene.Rnd(i, 3, 201) * sky * 0.6F;
+                float r = p * (0.25F + 0.35F * glow);
+                using (var brush = new SolidBrush(Color.FromArgb((int)(40 + 200 * glow), 240, 240, 255)))
+                {
+                    g.FillEllipse(brush, x - r, y - r, r * 2, r * 2);
+                }
+            }
+            float round = time / 170F;
+            int count = (int)round;
+            float part = (round - count) * 9F;
+            if (part < 1F)
+            {
+                float x = (0.1F + 0.6F * Scene.Rnd(count, 4, 201)) * Width + part * 95 * p;
+                float y = (0.05F + 0.2F * Scene.Rnd(count, 5, 201)) * sky + part * 34 * p;
+                float tail = 26 * p * (float)Math.Sin(part * Math.PI) + 1;
+                var from = new PointF(x - tail, y - tail * 0.36F);
+                var to = new PointF(x, y);
+                using (var brush = new LinearGradientBrush(new PointF(from.X - 1, from.Y - 1), to, Color.FromArgb(0, 255, 255, 255), Color.FromArgb((int)(230 * Math.Sin(part * Math.PI)), 255, 255, 255)))
+                using (var pen = new Pen(brush, p * 0.6F) { EndCap = LineCap.Round })
+                {
+                    g.DrawLine(pen, from, to);
+                }
+            }
+        }
+
+        private void DrawSmoke(Graphics g)
+        {
+            float p = Pixel;
+            float x = CenterX - 53.8F * p - Shift(3);
+            float y = Feet - 35.5F * p;
+            for (int k = 0; k < 7; k++)
+            {
+                float age = (time * 0.012F + k / 7F) % 1F;
+                float r = p * (1.4F + 4.4F * age);
+                float cx = x + p * (age * 9 + 2F * (float)Math.Sin(age * 6 + k));
+                float cy = y - p * age * 34;
+                using (var brush = new SolidBrush(Color.FromArgb((int)(70 * Math.Sin(Math.Min(1, age * 1.1F + 0.08F) * Math.PI)), 236, 232, 255)))
+                {
+                    g.FillEllipse(brush, cx - r, cy - r, r * 2, r * 2);
+                }
+            }
+        }
+
+        /// <summary>Das Licht der Laterne flackert leicht.</summary>
+        private void DrawLantern(Graphics g)
+        {
+            float p = Pixel;
+            float flicker = 0.6F + 0.25F * (float)Math.Sin(time * 0.31F) + 0.15F * (float)Math.Sin(time * 0.83F);
+            float r = p * (13 + 3 * flicker);
+            float x = CenterX + 34 * p;
+            float y = Feet - 28 * p;
+            using (var path = new GraphicsPath())
+            {
+                path.AddEllipse(x - r, y - r, r * 2, r * 2);
+                using (var glow = new PathGradientBrush(path))
+                {
+                    glow.CenterColor = Color.FromArgb((int)(50 + 60 * flicker), 255, 190, 90);
+                    glow.SurroundColors = new[] { Color.FromArgb(0, 255, 190, 90) };
+                    g.FillPath(glow, path);
+                }
+            }
         }
 
         /// <summary>Runde Flocken. Die hinteren sind kleiner und langsamer.</summary>
         private void DrawSnow(Graphics g, int from, int to, int size)
         {
             float p = Pixel;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var brush = new SolidBrush(Color.FromArgb(size == 1 ? 110 : 185, 240, 240, 255)))
             {
                 for (int i = from; i < to; i++)
                 {
-                    float fall = (snow[i * 4 + 1] + time * (0.0016F + 0.0016F * snow[i * 4 + 2]) * size) % 1F;
-                    float x = snow[i * 4] * Width + (float)Math.Sin(time * 0.03F + snow[i * 4 + 3] * 6.28F) * p * 4;
-                    float s = p * (0.55F + 0.35F * snow[i * 4 + 2]) * (size == 1 ? 1F : 1.5F);
-                    g.FillEllipse(brush, x, fall * Feet - s, s, s);
+                    float weight = Scene.Rnd(i, 3, 301);
+                    float fall = (Scene.Rnd(i, 2, 301) + time * (0.0013F + 0.0013F * weight) * size) % 1F;
+                    float x = Scene.Rnd(i, 1, 301) * Width + (float)Math.Sin(time * 0.025F + Scene.Rnd(i, 4, 301) * 6.28F) * p * 4 - lookX * p * (size == 1 ? 1 : -2);
+                    float s = p * (0.55F + 0.35F * weight) * (size == 1 ? 1F : 1.5F);
+                    g.FillEllipse(brush, x, fall * (Feet + p * 4) - s, s, s);
                 }
             }
         }
 
         private void DrawShadow(Graphics g)
         {
-            float p = Pixel;
+            // Im Sprung wird der Schatten kleiner.
+            float p = Pixel * (1 - Lift / 13F * 0.45F);
             using (var brush = new SolidBrush(Color.FromArgb(26, 40, 20, 80)))
             {
                 for (int k = 0; k < 4; k++)
@@ -829,7 +1184,7 @@ namespace NxLauncher
                 int text = TextRenderer.MeasureText(g, name, font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
                 int w = text + 43;
                 int x = CenterX - w / 2;
-                int y = Math.Max(10, FigureArea.Top + (int)(Figure.Top * Pixel / 2F) - 44);
+                int y = Math.Max(10, FigureArea.Top + (int)((Figure.Top / 2F - Lift) * Pixel) - 44);
                 Theme.Round(g, Color.FromArgb(190, 14, 10, 22), new RectangleF(x, y, w, 32), 16);
                 using (var dot = new SolidBrush(Theme.Good))
                 {
@@ -855,6 +1210,25 @@ namespace NxLauncher
                 TextRenderer.DrawText(g, info, font, area, Theme.Mix(Theme.Light, Theme.Muted, 0.35F),
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             }
+        }
+
+        /// <summary>Nur zum Anschauen und Messen: stellt eine Haltung ein und gibt die Zeit pro Bild zurück.</summary>
+        public double Demo(float mouseX, float mouseY, float turned, float jumped, float at)
+        {
+            time = at;
+            lookX = mouseX;
+            lookY = mouseY;
+            turn = turnGoal = turned;
+            jump = jumped;
+            double start = clock.Elapsed.TotalMilliseconds;
+            for (int i = 0; i < 10; i++)
+            {
+                Pose();
+                DrawFigure();
+                Invalidate();
+                Update();
+            }
+            return (clock.Elapsed.TotalMilliseconds - start) / 10;
         }
     }
 }

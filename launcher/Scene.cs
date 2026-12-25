@@ -15,13 +15,13 @@ namespace NxLauncher
         private static float w;
         private static float h;
 
-        private static Color Rgb(int rgb)
+        public static Color Rgb(int rgb)
         {
             return Color.FromArgb(255, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
         }
 
         /// <summary>Fester Zufall: gleiche Stelle, gleicher Wert.</summary>
-        private static float Rnd(int x, int y, int seed)
+        public static float Rnd(int x, int y, int seed)
         {
             unchecked
             {
@@ -168,10 +168,6 @@ namespace NxLauncher
         {
             Color wood = Theme.Mix(Rgb(0x6B4431), night, 0.30F);
             Color dark = Theme.Mix(wood, night, 0.55F);
-            for (int k = 0; k < 6; k++)
-            {
-                Dot(Color.FromArgb(64 - k * 9, white), x + 8 + k * 1.6F + (float)Math.Sin(k * 1.3F) * 1.6F, foot - 33 - k * 5, 1.8F + k * 0.75F);
-            }
             Box(Theme.Mix(Rgb(0x6A5560), night, 0.35F), x + 6, foot - 30, 4.4F, 12, 0.8F);
             Box(white, x + 5.2F, foot - 31, 6, 2.4F, 1.2F);
             Box(wood, x - 13, foot - 15, 26, 15.5F, 1.2F);
@@ -240,8 +236,8 @@ namespace NxLauncher
             }
         }
 
-        /// <summary>unit = Größe einer Einheit, cx = Mitte der Figur, ground = Höhe der Füße, beides in Einheiten.</summary>
-        public static void Paint(Graphics target, float width, float height, float unit, float cx, float ground, Color accent)
+        /// <summary>Malt eine Ebene: 0 Himmel, 1 Berge, 2 ferner Wald, 3 nahe Bäume und Haus, 4 Schnee und Laterne. unit = Größe einer Einheit, cx = Mitte der Figur, ground = Höhe der Füße, beides in Einheiten.</summary>
+        public static void Paint(Graphics target, float width, float height, float unit, float cx, float ground, Color accent, int layer)
         {
             g = target;
             w = width / unit;
@@ -257,73 +253,84 @@ namespace NxLauncher
             Color night = Theme.Mix(Rgb(0x100D20), accent, 0.10F);
             float line = ground - 14;
 
-            var sky = new List<PointF> { new PointF(-20, -2), new PointF(w / 2, -2), new PointF(w + 20, -2) };
-            Below(sky, new[] { -2F, line * 0.55F, line }, top, mid, Theme.Mix(mid, glow, 0.72F));
-            for (int i = 0; i < w * line / 420; i++)
+            if (layer == 0)
             {
-                float r = 0.22F + 0.42F * Rnd(i, 3, 5) * Rnd(i, 4, 5);
-                Dot(Color.FromArgb(90 + (int)(150 * Rnd(i, 3, 5)), white), Rnd(i, 1, 5) * w, Rnd(i, 2, 5) * line * 0.66F, r);
-            }
-
-            // Rechts steht der Serverkasten, davor muss der Mond frei bleiben.
-            float mx = Math.Min(cx + 60, cx * 2 - 16);
-            const float my = 31;
-            Light(mx, my, 54, Theme.Mix(white, accent, 0.4F), 120);
-            Color moon = Theme.Mix(Rgb(0xFFF6E0), accent, 0.04F);
-            Dot(moon, mx, my, 11.5F);
-            Color spot = Color.FromArgb(70, Theme.Mix(moon, accent, 0.7F));
-            Dot(spot, mx - 4, my - 3.6F, 2.9F);
-            Dot(spot, mx + 4.4F, my + 0.6F, 2.1F);
-            Dot(spot, mx - 2.2F, my + 5.2F, 1.8F);
-            Dot(spot, mx + 3.2F, my - 6.4F, 1.2F);
-            Dot(spot, mx + 3.4F, my + 6.6F, 1F);
-
-            for (int k = 0; k < 8; k++)
-            {
-                float x = Rnd(k, 7, 9) * w;
-                float y = line * (0.3F + 0.4F * Rnd(k, 8, 9));
-                float size = 14 + Rnd(k, 9, 9) * 18;
-                using (var brush = new SolidBrush(Color.FromArgb(20, glow)))
+                var sky = new List<PointF> { new PointF(-20, -2), new PointF(w / 2, -2), new PointF(w + 20, -2) };
+                Below(sky, new[] { -2F, line * 0.55F, line }, top, mid, Theme.Mix(mid, glow, 0.72F));
+                for (int i = 0; i < w * line / 420; i++)
                 {
-                    g.FillEllipse(brush, x - size, y, size * 2, 4);
-                    g.FillEllipse(brush, x - size * 0.3F, y - 2.4F, size * 1.7F, 4);
-                    g.FillEllipse(brush, x - size * 1.4F, y + 2, size * 1.8F, 3.4F);
+                    float r = 0.22F + 0.42F * Rnd(i, 3, 5) * Rnd(i, 4, 5);
+                    Dot(Color.FromArgb(90 + (int)(150 * Rnd(i, 3, 5)), white), Rnd(i, 1, 5) * w, Rnd(i, 2, 5) * line * 0.66F, r);
+                }
+
+                // Rechts steht der Serverkasten, davor muss der Mond frei bleiben.
+                float mx = Math.Min(cx + 60, cx * 2 - 16);
+                const float my = 31;
+                Light(mx, my, 54, Theme.Mix(white, accent, 0.4F), 120);
+                Color moon = Theme.Mix(Rgb(0xFFF6E0), accent, 0.04F);
+                Dot(moon, mx, my, 11.5F);
+                Color spot = Color.FromArgb(70, Theme.Mix(moon, accent, 0.7F));
+                Dot(spot, mx - 4, my - 3.6F, 2.9F);
+                Dot(spot, mx + 4.4F, my + 0.6F, 2.1F);
+                Dot(spot, mx - 2.2F, my + 5.2F, 1.8F);
+                Dot(spot, mx + 3.2F, my - 6.4F, 1.2F);
+                Dot(spot, mx + 3.4F, my + 6.6F, 1F);
+
+                for (int k = 0; k < 8; k++)
+                {
+                    float x = Rnd(k, 7, 9) * w;
+                    float y = line * (0.3F + 0.4F * Rnd(k, 8, 9));
+                    float size = 14 + Rnd(k, 9, 9) * 18;
+                    using (var brush = new SolidBrush(Color.FromArgb(20, glow)))
+                    {
+                        g.FillEllipse(brush, x - size, y, size * 2, 4);
+                        g.FillEllipse(brush, x - size * 0.3F, y - 2.4F, size * 1.7F, 4);
+                        g.FillEllipse(brush, x - size * 1.4F, y + 2, size * 1.8F, 3.4F);
+                    }
                 }
             }
-
-            Color haze = Theme.Mix(mid, glow, 0.62F);
-            Below(Ridge(line + 2, 84, 40, 24), new[] { line - 72, line - 46, line - 22, line + 4 },
-                Theme.Mix(glow, white, 0.72F), Theme.Mix(glow, white, 0.25F), Theme.Mix(mid, glow, 0.42F), haze);
-            Below(Ridge(line + 6, 46, 34, 33), new[] { line - 40, line - 20, line + 6 },
-                Theme.Mix(mid, glow, 0.34F), Theme.Mix(mid, glow, 0.14F), Theme.Mix(mid, glow, 0.46F));
-
-            Color far = Theme.Mix(mid, night, 0.35F);
-            for (int x = -4; x < w + 6; x += 5)
+            else if (layer == 1)
             {
-                Pine(x + Rnd(x, 2, 41) * 4, line + 7, 13 + Rnd(x, 1, 41) * 13, Theme.Mix(far, glow, 0.16F), far, Color.Transparent);
+                Color haze = Theme.Mix(mid, glow, 0.62F);
+                Below(Ridge(line + 2, 84, 40, 24), new[] { line - 72, line - 46, line - 22, line + 4 },
+                    Theme.Mix(glow, white, 0.72F), Theme.Mix(glow, white, 0.25F), Theme.Mix(mid, glow, 0.42F), haze);
+                Below(Ridge(line + 6, 46, 34, 33), new[] { line - 40, line - 20, line + 6 },
+                    Theme.Mix(mid, glow, 0.34F), Theme.Mix(mid, glow, 0.14F), Theme.Mix(mid, glow, 0.46F));
             }
-            Below(Drift(line + 7, 3, 40, 71), new[] { line + 3, ground }, Theme.Mix(far, white, 0.42F), Theme.Mix(far, white, 0.6F));
-
-            Color needle = Theme.Mix(night, Rgb(0x0E2A2E), 0.35F);
-            Color bright = Theme.Mix(needle, Rgb(0x4A828A), 0.5F);
-            for (int k = 0; k * 13 < w + 20; k++)
+            else if (layer == 2)
             {
-                float x = k * 13 - 6 + Rnd(k, 4, 53) * 8;
-                float size = 30 + Rnd(k, 5, 53) * 24;
-                if (Math.Abs(x - cx) < 30 || Math.Abs(x - cx + 62) < 20)
+                Color far = Theme.Mix(mid, night, 0.35F);
+                for (int x = -4; x < w + 6; x += 5)
                 {
-                    continue;
+                    Pine(x + Rnd(x, 2, 41) * 4, line + 7, 13 + Rnd(x, 1, 41) * 13, Theme.Mix(far, glow, 0.16F), far, Color.Transparent);
                 }
-                Pine(x, ground - 3 + Rnd(k, 6, 53) * 2, size, bright, needle, Color.FromArgb(205, Theme.Mix(bright, white, 0.78F)));
+                Below(Drift(line + 7, 3, 40, 71), new[] { line + 3, ground }, Theme.Mix(far, white, 0.42F), Theme.Mix(far, white, 0.6F));
             }
-            Cabin(cx - 62, ground - 4, night, white);
-
-            // Sanfte Schneehügel, nach unten immer dunkler, damit die Knöpfe gut zu lesen sind.
-            Color shade = Theme.Mix(white, mid, 0.42F);
-            Below(Drift(ground - 3, 3.4F, 46, 81), new[] { ground - 7, ground + 4, ground + 26, h }, white, Theme.Mix(white, shade, 0.35F), shade, Theme.Mix(mid, night, 0.4F));
-            Below(Drift(ground + 19, 8, 58, 91), new[] { ground + 10, ground + 34, h }, Theme.Mix(white, mid, 0.30F), Theme.Mix(white, mid, 0.68F), Theme.Mix(mid, night, 0.55F));
-            Below(Drift(ground + 38, 12, 72, 97), new[] { ground + 25, ground + 46, h }, Theme.Mix(white, mid, 0.55F), Theme.Mix(mid, white, 0.10F), Theme.Mix(mid, night, 0.75F));
-            Lantern(cx + 45, ground - 1);
+            else if (layer == 3)
+            {
+                Color needle = Theme.Mix(night, Rgb(0x0E2A2E), 0.35F);
+                Color bright = Theme.Mix(needle, Rgb(0x4A828A), 0.5F);
+                for (int k = 0; k * 13 < w + 20; k++)
+                {
+                    float x = k * 13 - 6 + Rnd(k, 4, 53) * 8;
+                    float size = 30 + Rnd(k, 5, 53) * 24;
+                    if (Math.Abs(x - cx) < 30 || Math.Abs(x - cx + 62) < 20)
+                    {
+                        continue;
+                    }
+                    Pine(x, ground - 3 + Rnd(k, 6, 53) * 2, size, bright, needle, Color.FromArgb(205, Theme.Mix(bright, white, 0.78F)));
+                }
+                Cabin(cx - 62, ground - 4, night, white);
+            }
+            else if (layer == 4)
+            {
+                // Sanfte Schneehügel, nach unten immer dunkler, damit die Knöpfe gut zu lesen sind.
+                Color shade = Theme.Mix(white, mid, 0.42F);
+                Below(Drift(ground - 3, 3.4F, 46, 81), new[] { ground - 7, ground + 4, ground + 26, h }, white, Theme.Mix(white, shade, 0.35F), shade, Theme.Mix(mid, night, 0.4F));
+                Below(Drift(ground + 19, 8, 58, 91), new[] { ground + 10, ground + 34, h }, Theme.Mix(white, mid, 0.30F), Theme.Mix(white, mid, 0.68F), Theme.Mix(mid, night, 0.55F));
+                Below(Drift(ground + 38, 12, 72, 97), new[] { ground + 25, ground + 46, h }, Theme.Mix(white, mid, 0.55F), Theme.Mix(mid, white, 0.10F), Theme.Mix(mid, night, 0.75F));
+                Lantern(cx + 45, ground - 1);
+            }
             g = null;
         }
     }
