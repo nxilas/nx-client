@@ -33,10 +33,16 @@ public class HopperBlockEntityMixin {
         if (nxclient$repeating) {
             return;
         }
+        int extra = HopperSpeed.extraRuns();
+        if (extra <= 0) {
+            return;
+        }
         nxclient$repeating = true;
         try {
-            // Pause 0 heißt: Es gab nichts zu bewegen, dann ist für diesen Tick Schluss.
-            for (int i = HopperSpeed.extraRuns(); i > 0 && ((HopperBlockEntityMixin) (Object) hopper).cooldownTime > 0; i--) {
+            HopperBlockEntityMixin self = (HopperBlockEntityMixin) (Object) hopper;
+            for (int i = 0; i < extra; i++) {
+                // Pause zurücksetzen, sonst würde der nächste Durchlauf sofort wieder abbrechen.
+                self.cooldownTime = 0;
                 HopperBlockEntity.pushItemsTick(level, pos, state, hopper);
             }
         } finally {
