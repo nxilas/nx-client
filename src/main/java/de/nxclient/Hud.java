@@ -175,13 +175,13 @@ public final class Hud {
         Box box = place(g, Module.INVENTORY, 9 * 18 + 4, 3 * 18 + 4);
         int x = box.x();
         int y = box.y();
-        // Schwarzer Rand außen, graue Rahmen um jedes Feld, innen durchsichtig dunkel.
+        // Schwarzer Rand außen, weiße Rahmen um jedes Feld, innen durchsichtig schwarz.
         frame(g, x, y, box.w(), box.h(), 0xFF000000);
         for (int i = 0; i < 27; i++) {
             int sx = x + 2 + i % 9 * 18;
             int sy = y + 2 + i / 9 * 18;
-            frame(g, sx - 1, sy - 1, 18, 18, 0xFF77747C);
-            g.fill(sx, sy, sx + 16, sy + 16, 0xA0141217);
+            frame(g, sx - 1, sy - 1, 18, 18, 0xFFF2F2F2);
+            g.fill(sx, sy, sx + 16, sy + 16, 0xB0000000);
             ItemStack stack = mc.player == null ? ItemStack.EMPTY : mc.player.getInventory().getItem(9 + i);
             if (!stack.isEmpty()) {
                 g.renderItem(stack, sx, sy);
