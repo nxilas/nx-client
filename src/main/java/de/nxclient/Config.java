@@ -49,6 +49,12 @@ public final class Config {
                     }
                 }
             }
+            Overlays.loadColors(
+                    root.has("chunkColor") ? root.get("chunkColor").getAsInt() : Overlays.chunkColor() & 0xFFFFFF,
+                    root.has("hitboxColor") ? root.get("hitboxColor").getAsInt() : Overlays.hitboxColor() & 0xFFFFFF);
+            if (root.has("blocks")) {
+                BlockMarks.fromJson(root.getAsJsonArray("blocks"));
+            }
             int version = root.has("version") ? root.get("version").getAsInt() : 1;
             if (version < 3 && Module.ARMOR.x == 0.99 && Module.ARMOR.y == 0.95) {
                 // Unten rechts steht jetzt die Musik.
@@ -75,6 +81,9 @@ public final class Config {
             growth.addProperty(GrowthSpeed.PLANTS.get(i).key(), GrowthSpeed.level(i));
         }
         root.add("growth", growth);
+        root.addProperty("chunkColor", Overlays.chunkColor() & 0xFFFFFF);
+        root.addProperty("hitboxColor", Overlays.hitboxColor() & 0xFFFFFF);
+        root.add("blocks", BlockMarks.toJson());
         for (Module m : Module.values()) {
             JsonObject o = new JsonObject();
             o.addProperty("enabled", m.enabled);

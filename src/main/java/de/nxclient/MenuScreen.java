@@ -194,6 +194,9 @@ public class MenuScreen extends Screen {
             case BREAK -> Items.DIAMOND_PICKAXE;
             case HOPPER -> Items.HOPPER;
             case GROWTH -> Items.WHEAT;
+            case CHUNKS -> Items.GLASS;
+            case HITBOXES -> Items.ARMOR_STAND;
+            case BLOCKS -> Items.ANCIENT_DEBRIS;
         };
     }
 
@@ -206,7 +209,9 @@ public class MenuScreen extends Screen {
     private static String extra(Module m) {
         return key(m) != null ? Keys.label(key(m)) : m == Module.CROSSHAIR ? Lang.t("Ändern", "Edit")
                 : m == Module.MUSIC ? Music.placeName() : m == Module.HOPPER ? HopperSpeed.label()
-                : m == Module.GROWTH ? Lang.t("Liste", "List") : null;
+                : m == Module.GROWTH ? Lang.t("Liste", "List")
+                : m == Module.CHUNKS || m == Module.HITBOXES ? Lang.t("Farbe", "Color")
+                : m == Module.BLOCKS ? Lang.t("Liste", "List") : null;
     }
 
     @Override
@@ -466,6 +471,17 @@ public class MenuScreen extends Screen {
         } else if (onExtra && m == Module.GROWTH) {
             Ui.click();
             Minecraft.getInstance().setScreen(new GrowthScreen(this));
+        } else if (onExtra && m == Module.CHUNKS) {
+            Ui.click();
+            Minecraft.getInstance().setScreen(new ColorScreen(this, Lang.t("Chunk-Grenzen", "Chunk borders"),
+                    Overlays::chunkColor, Overlays::setChunkColor));
+        } else if (onExtra && m == Module.HITBOXES) {
+            Ui.click();
+            Minecraft.getInstance().setScreen(new ColorScreen(this, Lang.t("Hitboxen", "Hitboxes"),
+                    Overlays::hitboxColor, Overlays::setHitboxColor));
+        } else if (onExtra && m == Module.BLOCKS) {
+            Ui.click();
+            Minecraft.getInstance().setScreen(new BlockEspScreen(this));
         } else if (onExtra) {
             Keys.choose(key(m));
         } else {

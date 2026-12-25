@@ -39,6 +39,10 @@ public enum Module {
             "Dances", "The key opens the selection", Category.OPTIK, true),
     SHULKER("Shulker-Vorschau", "Inhalt sehen beim Draufzeigen",
             "Shulker preview", "See the contents on hover", Category.OPTIK, true),
+    CHUNKS("Chunk-Grenzen", "Grenzen der Chunks, Farbe wählbar",
+            "Chunk borders", "Edges of the chunks, pick the color", Category.OPTIK, false),
+    HITBOXES("Hitboxen", "Hitboxen aller Spieler, Farbe wählbar",
+            "Hitboxes", "Hitboxes of all players, pick the color", Category.OPTIK, false),
 
     P_TOTEM("Totem-Partikel", "Beim Totem-Pop",
             "Totem particles", "When a totem pops", Category.PARTICLES, true),
@@ -74,7 +78,9 @@ public enum Module {
     HOPPER("Schnelle Trichter", "Tempo rechts einstellen",
             "Fast hoppers", "Set the speed on the right", Category.WORLD, false),
 
-    GROWTH("Wachstum", "Pflanzen in der Liste rechts", "Growth", "Plants in the list on the right", Category.WORLD, false);
+    GROWTH("Wachstum", "Pflanzen in der Liste rechts", "Growth", "Plants in the list on the right", Category.WORLD, false),
+
+    BLOCKS("Blöcke finden", "Blöcke aus der Liste hervorheben", "Block finder", "Highlight the blocks from the list", Category.WORLD, false);
 
     public enum Category {
         HUD("HUD", "HUD", false), OPTIK("Optik", "Visuals", false), PARTICLES("Partikel", "Particles", false),

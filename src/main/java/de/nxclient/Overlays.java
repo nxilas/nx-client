@@ -1,0 +1,150 @@
+package de.nxclient;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Zusätzliche Dinge in der Welt: Chunk-Grenzen und Hitboxen (überall) sowie das Hervorheben von Blöcken
+ * aus der Liste (nur in der eigenen Welt). Alles mit frei wählbaren Farben.
+ */
+public final class Overlays {
+    private static int chunkColor = 0xFFF2C14E;
+    private static int hitboxColor = 0xFFFFFFFF;
+
+    /** Gefundene Blöcke mit ihrer Farbe, nur alle paar Ticks neu gesucht. */
+    private record Found(BlockPos pos, int color) {
+    }
+
+    private static final List<Found> FOUND = new ArrayList<>();
+    private static final int SCAN_RADIUS = 18;
+    private static final int SCAN_EVERY = 12;
+    private static final int MAX_FOUND = 800;
+    private static int scanTimer;
+
+    private Overlays() {
+    }
+
+    public static int chunkColor() {
+        return chunkColor;
+    }
+
+    public static void setChunkColor(int rgb) {
+        chunkColor = 0xFF000000 | rgb;
+        Config.save();
+    }
+
+    public static int hitboxColor() {
+        return hitboxColor;
+    }
+
+    public static void setHitboxColor(int rgb) {
+        hitboxColor = 0xFF000000 | rgb;
+        Config.save();
+    }
+
+    public static void loadColors(int chunk, int hitbox) {
+        chunkColor = 0xFF000000 | (chunk & 0xFFFFFF);
+        hitboxColor = 0xFF000000 | (hitbox & 0xFFFFFF);
+    }
+
+    public static void register() {
+        ClientTickEvents.END_CLIENT_TICK.register(Overlays::tick);
+    }
+
+    /** Sucht die Blöcke aus der Liste in der Nähe, aber nur selten, damit es flüssig bleibt. */
+    private static void tick(Minecraft mc) {
+        if (!Module.BLOCKS.enabled || mc.player == null || mc.level == null || !mc.hasSingleplayerServer()) {
+            if (!FOUND.isEmpty()) {
+                FOUND.clear();
+            }
+            return;
+        }
+        if (--scanTimer > 0) {
+            return;
+        }
+        scanTimer = SCAN_EVERY;
+        scan(mc);
+    }
+
+    private static void scan(Minecraft mc) {
+        FOUND.clear();
+        BlockPos center = mc.player.blockPosition();
+        int minY = Math.max(mc.level.getMinY(), center.getY() - SCAN_RADIUS);
+        int maxY = Math.min(mc.level.getMaxY(), center.getY() + SCAN_RADIUS);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = -SCAN_RADIUS; x <= SCAN_RADIUS; x++) {
+            for (int z = -SCAN_RADIUS; z <= SCAN_RADIUS; z++) {
+                for (int y = minY; y <= maxY; y++) {
+                    pos.set(center.getX() + x, y, center.getZ() + z);
+                    BlockState state = mc.level.getBlockState(pos);
+                    int color = BlockMarks.colorOf(state.getBlock());
+                    if (color != -1) {
+                        FOUND.add(new Found(pos.immutable(), 0xFF000000 | color));
+                        if (FOUND.size() >= MAX_FOUND) {
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Wird beim Zeichnen der Welt aufgerufen (dort, wo auch F3 die Gizmos malt). */
+    public static void emit(float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) {
+            return;
+        }
+        if (Module.CHUNKS.enabled) {
+            chunks(mc);
+        }
+        if (Module.HITBOXES.enabled) {
+            hitboxes(mc, partialTick);
+        }
+        if (Module.BLOCKS.enabled && mc.hasSingleplayerServer()) {
+            for (Found f : FOUND) {
+                Gizmos.cuboid(new AABB(f.pos()), GizmoStyle.stroke(f.color(), 2.0F));
+            }
+        }
+    }
+
+    private static void chunks(Minecraft mc) {
+        int px = mc.player.getBlockX();
+        int pz = mc.player.getBlockZ();
+        int baseX = Math.floorDiv(px, 16) * 16;
+        int baseZ = Math.floorDiv(pz, 16) * 16;
+        double y0 = Math.max(mc.level.getMinY(), mc.player.getY() - 48);
+        double y1 = Math.min(mc.level.getMaxY(), mc.player.getY() + 48);
+        for (int cx = -2; cx <= 2; cx++) {
+            for (int cz = -2; cz <= 2; cz++) {
+                int x = baseX + cx * 16;
+                int z = baseZ + cz * 16;
+                Gizmos.cuboid(new AABB(x, y0, z, x + 16, y1, z + 16), GizmoStyle.stroke(chunkColor, 1.5F));
+            }
+        }
+    }
+
+    private static void hitboxes(Minecraft mc, float partialTick) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (entity == mc.player || entity.isInvisible() || !entity.isAlive()) {
+                continue;
+            }
+            Vec3 now = entity.position();
+            Vec3 shown = entity.getPosition(partialTick);
+            AABB box = entity.getBoundingBox().move(shown.subtract(now));
+            Gizmos.cuboid(box, GizmoStyle.stroke(hitboxColor, 2.0F));
+        }
+    }
+}
