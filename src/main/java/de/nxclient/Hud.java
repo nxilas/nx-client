@@ -162,18 +162,26 @@ public final class Hud {
         return box;
     }
 
+    private static void frame(GuiGraphics g, int x, int y, int w, int h, int color) {
+        g.fill(x, y, x + w, y + 1, color);
+        g.fill(x, y + h - 1, x + w, y + h, color);
+        g.fill(x, y + 1, x + 1, y + h - 1, color);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
+    }
+
     /** Die drei Reihen vom Inventar, ohne Hotbar. */
     private static Box inventory(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
-        Box box = place(g, Module.INVENTORY, 9 * 18 + 5, 3 * 18 + 5);
+        Box box = place(g, Module.INVENTORY, 9 * 18 + 4, 3 * 18 + 4);
         int x = box.x();
         int y = box.y();
-        g.fill(x, y, x + box.w(), y + box.h(), Ui.HUD_BG);
-        g.fill(x, y, x + box.w(), y + 1, Ui.ACCENT);
+        // Schwarzer Rand außen, graue Rahmen um jedes Feld, innen durchsichtig dunkel.
+        frame(g, x, y, box.w(), box.h(), 0xFF000000);
         for (int i = 0; i < 27; i++) {
-            int sx = x + 3 + i % 9 * 18;
-            int sy = y + 3 + i / 9 * 18;
-            g.fill(sx, sy, sx + 17, sy + 17, 0x40FFFFFF);
+            int sx = x + 2 + i % 9 * 18;
+            int sy = y + 2 + i / 9 * 18;
+            frame(g, sx - 1, sy - 1, 18, 18, 0xFF77747C);
+            g.fill(sx, sy, sx + 16, sy + 16, 0xA0141217);
             ItemStack stack = mc.player == null ? ItemStack.EMPTY : mc.player.getInventory().getItem(9 + i);
             if (!stack.isEmpty()) {
                 g.renderItem(stack, sx, sy);
