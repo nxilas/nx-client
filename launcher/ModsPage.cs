@@ -414,8 +414,8 @@ namespace NxLauncher
             watch.Start();
             curseButton.BackColor = Theme.DarkAccent;
             System.Diagnostics.Process.Start(CurseForge.Page(kind, search.Text.Trim()));
-            status(L.T("Klick auf CurseForge auf Download. Der Launcher baut die Datei dann von selbst ein.",
-                "Click Download on CurseForge. The launcher then adds the file by itself."));
+            status(L.T("Suche die Mod, klick auf CurseForge auf den grünen Download-Knopf (Fabric!). Der Launcher baut sie dann von selbst ein. Geht es nicht, nimm \"Datei wählen\".",
+                "Find the mod, click the green Download button on CurseForge (Fabric!). The launcher then adds it by itself. If not, use \"Choose file\"."));
         }
 
         private async Task Collect()
@@ -458,7 +458,11 @@ namespace NxLauncher
             {
                 if (sure)
                 {
-                    status(name + L.T(" passt nicht. Nimm auf CurseForge die Datei für Fabric ", " does not fit. Pick the file for Fabric ") + Installer.Game + ".");
+                    // Fast alle solchen Dateien sind für Forge. Die laufen im Nx Client nicht.
+                    MessageBox.Show(FindForm(),
+                        name + L.T(" ist für Forge, nicht für Fabric – damit läuft die Mod im Nx Client nicht.\n\nGeh auf CurseForge zurück, wähle links bei \"Game Version\" bzw. \"Mod Loader\" die Fabric-Datei für ",
+                            " is for Forge, not Fabric, so it will not run in the Nx Client.\n\nGo back to CurseForge and pick the Fabric file for ") + Installer.Game + L.T(" und lade die herunter.", " and download that one."),
+                        "Nx Launcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 return;
             }
@@ -486,6 +490,7 @@ namespace NxLauncher
                 }
             }
             status(text);
+            MessageBox.Show(FindForm(), text, "Nx Launcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
             kind = found.Value;
             search.Text = "";
             await ShowInstalled();
