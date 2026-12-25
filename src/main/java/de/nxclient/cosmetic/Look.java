@@ -86,10 +86,74 @@ public record Look(String cape, String wings, String hat, String aura) {
         return cut < 0 ? id : id.substring(0, cut);
     }
 
-    /** "dragon_red" -> Farbe als 0xRRGGBB, ohne Farbe weiß. */
+    /** "dragon_red" oder "dragon_ff8800" -> Farbe als 0xRRGGBB, ohne Farbe weiß. */
     public static int rgb(String id) {
-        int index = COLORS.indexOf(id.substring(id.indexOf('_') + 1));
-        return index < 0 ? 0xFFFFFF : RGB[index];
+        int cut = id.indexOf('_');
+        if (cut < 0) {
+            return 0xFFFFFF;
+        }
+        String part = id.substring(cut + 1);
+        int index = COLORS.indexOf(part);
+        if (index >= 0) {
+            return RGB[index];
+        }
+        if (part.length() == 6) {
+            try {
+                return Integer.parseInt(part, 16) & 0xFFFFFF;
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return 0xFFFFFF;
+    }
+
+    public static String hex(int rgb) {
+        return String.format("%06x", rgb & 0xFFFFFF);
+    }
+
+    private static long dist(int a, int b) {
+        int dr = ((a >> 16) & 255) - ((b >> 16) & 255);
+        int dg = ((a >> 8) & 255) - ((b >> 8) & 255);
+        int db = (a & 255) - (b & 255);
+        return (long) dr * dr + (long) dg * dg + (long) db * db;
+    }
+
+    /** Die fertige Form-Farbe, die einer Wunschfarbe am nächsten kommt (für Flügel mit festen Bildern). */
+    public static String nearestVariant(int tab, String shape, int rgb) {
+        String best = shape;
+        long bd = Long.MAX_VALUE;
+        for (String v : variants(tab, shape)) {
+            long d = dist(rgb(v), rgb);
+            if (d < bd) {
+                bd = d;
+                best = v;
+            }
+        }
+        return best;
+    }
+
+    /** Index des Vorschau-Feldes einer Form im Bild (gleiche Anordnung wie die bunte Vorlage). */
+    public static int previewCell(int tab, String shape) {
+        List<String> full = tab == 1 ? WINGS : tab == 2 ? HATS : AURAS;
+        for (int i = 0; i < full.size(); i++) {
+            if (shape(full.get(i)).equals(shape)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Darf dieser Wert im Bereich getragen werden? Flügel nur als fertiges Bild, Hüte/Auren auch frei gefärbt. */
+    public static boolean validLook(int tab, String id) {
+        if (id.isEmpty()) {
+            return true;
+        }
+        if (tab == 1) {
+            return WINGS.contains(id);
+        }
+        if (tab == 2) {
+            return HAT_SHAPES.contains(shape(id));
+        }
+        return CLASSIC_AURAS.contains(id) || AURA_SHAPES.contains(shape(id));
     }
 
     /** Unbekannte Werte werden ignoriert, damit fremde Dateien nichts kaputt machen. */
@@ -97,9 +161,9 @@ public record Look(String cape, String wings, String hat, String aura) {
         String cape = text(json, "cape");
         return new Look(
                 CAPES.contains(cape) || CUSTOM.equals(cape) ? cape : "",
-                known(text(json, "wings"), WINGS),
-                known(text(json, "hat"), HATS),
-                known(text(json, "aura"), AURAS));
+                validLook(1, text(json, "wings")) ? text(json, "wings") : "",
+                validLook(2, text(json, "hat")) ? text(json, "hat") : "",
+                validLook(3, text(json, "aura")) ? text(json, "aura") : "");
     }
 
     public JsonObject write() {

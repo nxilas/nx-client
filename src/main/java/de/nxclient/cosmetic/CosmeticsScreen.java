@@ -32,11 +32,18 @@ public class CosmeticsScreen extends Screen {
     private static final int CELL = 96;
     private static final Identifier HATS = NxClient.id("textures/hats.png");
     private static final Identifier AURAS = NxClient.id("textures/auras.png");
+    private static final Identifier HATS_GRAY = NxClient.id("textures/hats_gray.png");
+    private static final Identifier AURAS_GRAY = NxClient.id("textures/auras_gray.png");
 
     private static int tab;
     private static String search = "";
-    /** Gewählte Farbe (Index in Look.COLORS) für die nächste Form. */
-    private static int colorIndex;
+    /** Gewählte Farbe als HSV: Farbton, Sättigung, Helligkeit (0..1). */
+    private static float pickH = 0.76F;
+    private static float pickS = 0.46F;
+    private static float pickV = 0.74F;
+    private static boolean pickerOpen;
+    /** Welcher Regler gerade gezogen wird: 0 Farbton, 1 Sättigung, 2 Helligkeit, sonst -1. */
+    private int dragSlider = -1;
     private final Screen parent;
     private String message = "";
     private EditBox searchBox;
@@ -243,14 +250,40 @@ public class CosmeticsScreen extends Screen {
         return tab == 1 || tab == 2 || tab == 3;
     }
 
-    /** Zu einer Form die passende fertige Farb-Ausführung: gewählte Farbe, sonst die erste vorhandene. */
+    /** Die gewählte Farbe als 0xRRGGBB. */
+    private static int chosen() {
+        return hsv(pickH, pickS, pickV);
+    }
+
+    /** Farbton/Sättigung/Helligkeit -> 0xRRGGBB. */
+    private static int hsv(float h, float s, float v) {
+        float r, g, b;
+        int i = (int) (h * 6) % 6;
+        float f = h * 6 - (int) (h * 6);
+        float p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+        switch (i) {
+            case 0 -> { r = v; g = t; b = p; }
+            case 1 -> { r = q; g = v; b = p; }
+            case 2 -> { r = p; g = v; b = t; }
+            case 3 -> { r = p; g = q; b = v; }
+            case 4 -> { r = t; g = p; b = v; }
+            default -> { r = v; g = p; b = q; }
+        }
+        return ((int) (r * 255) << 16) | ((int) (g * 255) << 8) | (int) (b * 255);
+    }
+
+    /** Zu einer Form die zur Wunschfarbe passende Ausführung. Flügel nehmen das nächste feste Bild. */
     private static String variantFor(int tab, String shape) {
         if (shape.isEmpty()) {
             return "";
         }
-        List<String> v = Look.variants(tab, shape);
-        String want = shape + "_" + Look.COLORS.get(colorIndex);
-        return v.contains(want) ? want : v.get(0);
+        if (tab == 1) {
+            return Look.nearestVariant(1, shape, chosen());
+        }
+        if (Look.CLASSIC_AURAS.contains(shape)) {
+            return shape;
+        }
+        return shape + "_" + Look.hex(chosen());
     }
 
     /** Capes und Flügel sieht man von hinten, Hüte und Auren von vorne. */
@@ -309,6 +342,9 @@ public class CosmeticsScreen extends Screen {
         tiles(g, mouseX, mouseY);
         preview(g, mouseX, mouseY);
         super.render(g, mouseX, mouseY, delta);
+        if (pickerOpen) {
+            drawPicker(g, mouseX, mouseY);
+        }
         if (!this.message.isEmpty()) {
             int mw = this.font.width(this.message) + 12;
             Ui.round(g, this.width / 2 - mw / 2, bottom - 22, mw, 16, 7, Ui.ACCENT_DARK);
@@ -426,16 +462,22 @@ public class CosmeticsScreen extends Screen {
             g.blit(RenderPipelines.GUI_TEXTURED, WingAtlas.TEXTURE, cx - 1 - size, cy - size / 2, u + cell, v, size, size,
                     -cell, cell, tw, th);
         } else {
-            // Hüte und Auren: Felder mit 96 x 96 Pixeln.
+            // Hüte und Auren: Felder mit 96 x 96 Pixeln, in Graustufen und mit der Wunschfarbe eingefärbt.
             boolean hat = kind == 2;
-            int index = (hat ? Look.HATS : Look.AURAS).indexOf(id);
+            boolean classic = !hat && Look.CLASSIC_AURAS.contains(id);
+            int index = classic ? Look.AURAS.indexOf(id) : Look.previewCell(kind, Look.shape(id));
+            if (index < 0) {
+                return;
+            }
             int size = 62;
             cy -= hat ? 5 : 1;
             if (!hat) {
                 body(g, cx, cy - size / 2 + size * 20 / 56, size / 56.0F);
             }
-            g.blit(RenderPipelines.GUI_TEXTURED, hat ? HATS : AURAS, cx - size / 2, cy - size / 2,
-                    index % 8 * CELL, index / 8 * CELL, size, size, CELL, CELL, 8 * CELL, (hat ? 10 : 6) * CELL);
+            Identifier tex = classic ? AURAS : hat ? HATS_GRAY : AURAS_GRAY;
+            int tint = classic ? 0xFFFFFFFF : (0xFF000000 | Look.rgb(id));
+            g.blit(RenderPipelines.GUI_TEXTURED, tex, cx - size / 2, cy - size / 2,
+                    index % 8 * CELL, index / 8 * CELL, size, size, CELL, CELL, 8 * CELL, (hat ? 10 : 6) * CELL, tint);
         }
     }
 
@@ -473,9 +515,15 @@ public class CosmeticsScreen extends Screen {
         }
         g.disableScissor();
 
-        colors(g, mouseX, mouseY);
-
         int ay = top() + h() - 17;
+        if (colorable(tab)) {
+            int fw = x1 - x0 - 10;
+            int fy = ay - 17;
+            boolean fh = Ui.inside(mouseX, mouseY, x0 + 5, fy, fw, 14);
+            Ui.round(g, x0 + 5, fy, fw, 14, 5, pickerOpen ? Ui.ACCENT : fh ? Ui.MUTED : Ui.LINE);
+            Ui.round(g, x0 + 8, fy + 2, 10, 10, 3, 0xFF000000 | chosen());
+            g.drawString(this.font, Lang.t("Farbe wählen", "Pick color"), x0 + 22, fy + 3, Ui.TEXT, true);
+        }
         Ui.button(g, "<", x0 + 5, ay, 18, 13, Ui.inside(mouseX, mouseY, x0 + 5, ay, 18, 13));
         Ui.button(g, ">", x1 - 23, ay, 18, 13, Ui.inside(mouseX, mouseY, x1 - 23, ay, 18, 13));
         Ui.centered(g, Lang.t("Drehen", "Turn"), cx, ay + 3, Ui.MUTED);
@@ -523,16 +571,19 @@ public class CosmeticsScreen extends Screen {
         }
         if (!look.hat().isEmpty()) {
             // Reihen 5 bis 9 zeigen die Hüte gerade von vorne, ein Feld ist 24 Pixel am Spieler breit.
-            int index = Look.HATS.indexOf(look.hat());
+            int index = Look.previewCell(2, Look.shape(look.hat()));
             int s = Math.round(24 * p);
-            g.blit(RenderPipelines.GUI_TEXTURED, HATS, cx - s / 2, top - Math.round(18 * p), index % 8 * CELL,
-                    (index / 8 + 5) * CELL, s, s, CELL, CELL, 8 * CELL, 10 * CELL);
+            g.blit(RenderPipelines.GUI_TEXTURED, HATS_GRAY, cx - s / 2, top - Math.round(18 * p), index % 8 * CELL,
+                    (index / 8 + 5) * CELL, s, s, CELL, CELL, 8 * CELL, 10 * CELL, 0xFF000000 | Look.rgb(look.hat()));
         }
         if (!look.aura().isEmpty()) {
-            int index = Look.AURAS.indexOf(look.aura());
+            String a = look.aura();
+            boolean classic = Look.CLASSIC_AURAS.contains(a);
+            int index = classic ? Look.AURAS.indexOf(a) : Look.previewCell(3, Look.shape(a));
             int s = Math.round(56 * p);
-            g.blit(RenderPipelines.GUI_TEXTURED, AURAS, cx - s / 2, top - Math.round(20 * p), index % 8 * CELL,
-                    index / 8 * CELL, s, s, CELL, CELL, 8 * CELL, 6 * CELL);
+            g.blit(RenderPipelines.GUI_TEXTURED, classic ? AURAS : AURAS_GRAY, cx - s / 2, top - Math.round(20 * p),
+                    index % 8 * CELL, index / 8 * CELL, s, s, CELL, CELL, 8 * CELL, 6 * CELL,
+                    classic ? 0xFFFFFFFF : (0xFF000000 | Look.rgb(a)));
         }
     }
 
@@ -551,44 +602,96 @@ public class CosmeticsScreen extends Screen {
         g.pose().popMatrix();
     }
 
-    /** Welche Form gerade farbig getragen wird, sonst leer. */
-    private static String coloredShape() {
-        if (!colorable(tab)) {
-            return "";
+    // ---------- Farbwähler ----------
+
+    private static final int PW = 176;
+    private static final int PH = 110;
+
+    private int pickX() { return (this.width - PW) / 2; }
+    private int pickY() { return (this.height - PH) / 2; }
+    private int barX() { return pickX() + 12; }
+    private int barW() { return PW - 58; }
+    private int barY(int i) { return pickY() + 26 + i * 20; }
+
+    private void drawPicker(GuiGraphics g, int mouseX, int mouseY) {
+        int px = pickX(), py = pickY();
+        Ui.round(g, px - 2, py - 2, PW + 4, PH + 4, 11, 0xE6060409);
+        Ui.panel(g, px, py, PW, PH);
+        g.drawString(this.font, Lang.t("Farbe wählen", "Pick color"), px + 12, py + 9, Ui.TEXT, true);
+        g.drawString(this.font, "x", px + PW - 15, py + 9, Ui.MUTED, true);
+        for (int i = 0; i < 3; i++) {
+            int by = barY(i), bx = barX(), bw = barW();
+            int cells = 30;
+            for (int j = 0; j < cells; j++) {
+                float t = j / (float) (cells - 1);
+                int col = switch (i) {
+                    case 0 -> hsv(t, 1, 1);
+                    case 1 -> hsv(pickH, t, Math.max(pickV, 0.55F));
+                    default -> hsv(pickH, pickS, t);
+                };
+                int cxx = bx + j * bw / cells;
+                g.fill(cxx, by, bx + (j + 1) * bw / cells + 1, by + 10, 0xFF000000 | col);
+            }
+            float val = i == 0 ? pickH : i == 1 ? pickS : pickV;
+            int kx = bx + Math.round(val * bw);
+            g.fill(kx - 1, by - 2, kx + 2, by + 12, 0xFFFFFFFF);
+            g.fill(kx, by - 1, kx + 1, by + 11, 0xFF000000 | chosen());
         }
+        Ui.round(g, px + PW - 38, py + 26, 28, 40, 6, 0xFF000000 | chosen());
+        int ry = py + PH - 18, n = Look.COLORS.size(), sw = (PW - 24) / n;
+        for (int i = 0; i < n; i++) {
+            int sx = px + 12 + i * sw;
+            if (Ui.inside(mouseX, mouseY, sx, ry, 12, 12)) {
+                Ui.round(g, sx - 1, ry - 1, 14, 14, 4, Ui.ACCENT);
+            }
+            Ui.round(g, sx, ry, 12, 12, 3, 0xFF000000 | Look.colorRgb(i));
+        }
+    }
+
+    private void pickerClick(double mx, double my) {
+        int px = pickX(), py = pickY();
+        if (Ui.inside(mx, my, px + PW - 20, py + 4, 18, 16)) { pickerOpen = false; Ui.click(); return; }
+        for (int i = 0; i < 3; i++) {
+            if (Ui.inside(mx, my, barX() - 3, barY(i) - 4, barW() + 8, 18)) { this.dragSlider = i; setSlider(i, mx); return; }
+        }
+        int ry = py + PH - 18, n = Look.COLORS.size(), sw = (PW - 24) / n;
+        for (int i = 0; i < n; i++) {
+            if (Ui.inside(mx, my, px + 12 + i * sw, ry, 12, 12)) { setColor(Look.colorRgb(i)); Ui.click(); return; }
+        }
+        if (!Ui.inside(mx, my, px, py, PW, PH)) { pickerOpen = false; }
+    }
+
+    private void setSlider(int i, double mx) {
+        float t = (float) Math.clamp((mx - barX()) / barW(), 0.0, 1.0);
+        if (i == 0) { pickH = t; } else if (i == 1) { pickS = t; } else { pickV = t; }
+        applyColor();
+    }
+
+    private void setColor(int rgb) {
+        float[] v = rgbToHsv(rgb);
+        pickH = v[0]; pickS = v[1]; pickV = v[2];
+        applyColor();
+        Ui.click();
+    }
+
+    /** Färbt die gerade getragene Form sofort um, während man zieht. */
+    private void applyColor() {
+        if (!colorable(tab)) { return; }
         String worn = current();
-        return worn.indexOf('_') < 0 ? "" : Look.shape(worn);
+        if (worn.isEmpty() || Look.CLASSIC_AURAS.contains(worn)) { return; }
+        choose(variantFor(tab, Look.shape(worn)));
     }
 
-    private int colorRowY() {
-        return top() + h() - 33;
-    }
-
-    /** Linke Kante des n-ten Farbfeldes, mittig unter der Figur. */
-    private int colorX(int count, int i) {
-        int span = count * 14 - 2;
-        int startX = (previewX() + left() + w()) / 2 - span / 2;
-        return startX + i * 14;
-    }
-
-    /** Kleine Farbfelder unter der Figur, nur wenn eine farbige Form getragen wird. */
-    private void colors(GuiGraphics g, int mouseX, int mouseY) {
-        String shape = coloredShape();
-        if (shape.isEmpty()) {
-            return;
+    private static float[] rgbToHsv(int rgb) {
+        float r = ((rgb >> 16) & 255) / 255F, g = ((rgb >> 8) & 255) / 255F, b = (rgb & 255) / 255F;
+        float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b)), d = max - min;
+        float h = 0;
+        if (d > 0) {
+            if (max == r) { h = ((g - b) / d) % 6; } else if (max == g) { h = (b - r) / d + 2; } else { h = (r - g) / d + 4; }
+            h /= 6;
+            if (h < 0) { h += 1; }
         }
-        List<String> variants = Look.variants(tab, shape);
-        String worn = current();
-        int y = colorRowY();
-        for (int i = 0; i < variants.size(); i++) {
-            int idx = Look.COLORS.indexOf(variants.get(i).substring(variants.get(i).indexOf('_') + 1));
-            int rgb = 0xFF000000 | Look.colorRgb(idx);
-            int cx = colorX(variants.size(), i);
-            boolean sel = variants.get(i).equals(worn);
-            boolean hover = Ui.inside(mouseX, mouseY, cx, y, 12, 12);
-            Ui.round(g, cx - 1, y - 1, 14, 14, 4, sel ? Ui.ACCENT : hover ? Ui.MUTED : Ui.LINE);
-            Ui.round(g, cx, y, 12, 12, 3, rgb);
-        }
+        return new float[]{h, max <= 0 ? 0 : d / max, max};
     }
 
     // ---------- Eingaben ----------
@@ -614,6 +717,7 @@ public class CosmeticsScreen extends Screen {
                 tab = i;
                 this.scroll = this.scrollTarget = 0;
                 this.turnTarget = startTurn();
+                pickerOpen = false;
                 Ui.click();
                 return true;
             }
@@ -625,20 +729,16 @@ public class CosmeticsScreen extends Screen {
                 return true;
             }
         }
-        String shape = coloredShape();
-        if (!shape.isEmpty()) {
-            List<String> variants = Look.variants(tab, shape);
-            int cy = colorRowY();
-            for (int i = 0; i < variants.size(); i++) {
-                if (Ui.inside(mx, my, colorX(variants.size(), i), cy, 12, 12)) {
-                    colorIndex = Look.COLORS.indexOf(variants.get(i).substring(variants.get(i).indexOf('_') + 1));
-                    choose(variants.get(i));
-                    Ui.click();
-                    return true;
-                }
-            }
+        if (pickerOpen) {
+            pickerClick(mx, my);
+            return true;
         }
         int ay = top() + h() - 17;
+        if (colorable(tab) && Ui.inside(mx, my, previewX() + 5, ay - 17, left() + w() - previewX() - 15, 14)) {
+            pickerOpen = true;
+            Ui.click();
+            return true;
+        }
         if (Ui.inside(mx, my, previewX() + 5, ay, 18, 13) || Ui.inside(mx, my, left() + w() - 23, ay, 18, 13)) {
             this.turnTarget += mx < previewX() + previewW() / 2.0 ? -45 : 45;
             Ui.click();
@@ -690,6 +790,10 @@ public class CosmeticsScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (this.dragSlider >= 0) {
+            setSlider(this.dragSlider, event.x());
+            return true;
+        }
         if (this.dragging) {
             this.turnTarget += (float) dx * 1.6F;
             return true;
@@ -700,6 +804,7 @@ public class CosmeticsScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         this.dragging = false;
+        this.dragSlider = -1;
         return super.mouseReleased(event);
     }
 
