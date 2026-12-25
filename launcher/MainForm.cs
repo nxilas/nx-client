@@ -87,6 +87,7 @@ namespace NxLauncher
             play = Theme.Button(L.T("SPIELEN", "PLAY"), Theme.Accent, 28, 392, 300, 66);
             play.Font = new Font("Segoe UI", 18F, FontStyle.Bold);
             ((NxButton)play).Sub = "Nx Client 1.21.11";
+            ((NxButton)play).Glow = true;
             play.Click += async (s, e) => await Start(null);
             home.Controls.Add(play);
             mode = Theme.Text("", Theme.Muted, 9.5F, false, 26, 464, 340, 22);

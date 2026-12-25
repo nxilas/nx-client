@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -104,6 +105,8 @@ namespace NxLauncher
     {
         /// <summary>Kleine zweite Zeile unter dem Text, z. B. die Version.</summary>
         public string Sub;
+        /// <summary>Großer Hauptknopf mit Leuchten und Play-Dreieck.</summary>
+        public bool Glow;
         protected bool Hover;
         private bool down;
 
@@ -152,6 +155,41 @@ namespace NxLauncher
                 color = Theme.Mix(color, Color.White, 0.12F);
             }
             int edge = Height >= 50 ? 4 : 2;
+            if (Glow)
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                int spread = Hover ? 12 : 8;
+                for (int k = spread; k > 0; k -= 2)
+                {
+                    using (var halo = new SolidBrush(Color.FromArgb(10, Theme.Mix(color, Color.White, 0.3F))))
+                    {
+                        g.FillRectangle(halo, -k, -k, Width + k * 2, Height + k * 2);
+                    }
+                }
+                using (var grad = new LinearGradientBrush(new Rectangle(0, 0, Width, Height),
+                    Theme.Mix(color, Color.White, 0.22F), Theme.Mix(color, Color.Black, 0.18F), 90F))
+                {
+                    g.FillRectangle(grad, 0, 0, Width, Height);
+                }
+                using (var dark = new SolidBrush(Theme.Mix(color, Color.Black, 0.4F)))
+                {
+                    if (!down)
+                    {
+                        g.FillRectangle(dark, 0, Height - edge, Width, edge);
+                    }
+                }
+                using (var tri = new SolidBrush(Color.FromArgb(235, 255, 255, 255)))
+                {
+                    int cy = down ? Height / 2 + 1 : Height / 2;
+                    int tx = 26;
+                    g.FillPolygon(tri, new[]
+                    {
+                        new Point(tx, cy - 11), new Point(tx + 18, cy), new Point(tx, cy + 11)
+                    });
+                }
+            }
+            else
+            {
             using (var fill = new SolidBrush(color))
             using (var light = new SolidBrush(Theme.Mix(color, Color.White, down ? 0F : 0.18F)))
             using (var dark = new SolidBrush(Theme.Mix(color, Color.Black, 0.35F)))
@@ -162,6 +200,7 @@ namespace NxLauncher
                 {
                     g.FillRectangle(dark, 0, Height - edge, Width, edge);
                 }
+            }
             }
             int lift = string.IsNullOrEmpty(Sub) ? 0 : 7;
             var area = new Rectangle(0, (down ? 1 : -1) - lift, Width, Height);
@@ -321,6 +360,7 @@ namespace NxLauncher
         private float Scale { get { return Math.Max(1.05F, Math.Min(RightEdge / 320F, Height * 0.56F / Avatar.Height)); } }
         private int FigW { get { return (int)(Avatar.Width * Scale); } }
         private int FigH { get { return (int)(Avatar.Height * Scale); } }
+        private int FigLeft { get { return CenterX - FigW / 2; } }
         private int CenterX { get { return RightEdge / 2; } }
         private int FigTop { get { return (int)(Height * 0.16F); } }
 
@@ -332,6 +372,7 @@ namespace NxLauncher
         private readonly Bitmap figureImage = Avatar.NewImage();
         private readonly Timer timer = new Timer { Interval = 66 };
         private readonly float[] stars = NewStars();
+        private readonly float[] snow = NewSnow();
         private float time;
         private Control launch;
         private Control direct;
@@ -341,12 +382,27 @@ namespace NxLauncher
         {
             var random = new Random(7);
             var list = new System.Collections.Generic.List<float>();
-            for (int i = 0; i < 70; i++)
+            for (int i = 0; i < 80; i++)
             {
                 list.Add((float)random.NextDouble());
                 list.Add((float)(random.NextDouble() * 0.62));
-                list.Add(1F + (float)random.NextDouble() * 2.4F);
-                list.Add(0.25F + (float)random.NextDouble() * 0.6F);
+                list.Add(1F + (float)random.NextDouble() * 2.6F);
+                list.Add((float)(random.NextDouble() * 6.28)); // Phase fürs Funkeln
+            }
+            return list.ToArray();
+        }
+
+        private static float[] NewSnow()
+        {
+            var random = new Random(13);
+            var list = new System.Collections.Generic.List<float>();
+            for (int i = 0; i < 55; i++)
+            {
+                list.Add((float)random.NextDouble());          // x
+                list.Add((float)random.NextDouble());          // y
+                list.Add(1.3F + (float)random.NextDouble() * 2.6F); // Größe
+                list.Add(0.004F + (float)random.NextDouble() * 0.008F); // Falltempo
+                list.Add((float)(random.NextDouble() * 6.28)); // Phase
             }
             return list.ToArray();
         }
@@ -390,8 +446,9 @@ namespace NxLauncher
                 // Nur bewegen, wenn man hinschaut. So kostet es beim Spielen keine Leistung.
                 if (Visible && Form.ActiveForm != null)
                 {
-                    time += 1.32F;
-                    Redraw();
+                    time += 1F;
+                    Figure.Render(figureImage, time);
+                    Invalidate();
                 }
             };
             timer.Start();
@@ -400,7 +457,7 @@ namespace NxLauncher
         public void Redraw()
         {
             Figure.Render(figureImage, time);
-            Invalidate(FigureArea);
+            Invalidate();
         }
 
         protected override void Dispose(bool disposing)
@@ -416,39 +473,71 @@ namespace NxLauncher
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var bg = new LinearGradientBrush(new Rectangle(0, 0, Width, Math.Max(1, Height)),
-                Color.FromArgb(28, 18, 44), Color.FromArgb(9, 6, 16), 90F))
+                Color.FromArgb(34, 20, 56), Color.FromArgb(7, 5, 14), 90F))
             {
                 g.FillRectangle(bg, 0, 0, Width, Height);
             }
+            DrawHorizonGlow(g);
             DrawGrid(g);
             DrawStars(g);
             DrawStage(g);
-            DrawName(g);
+            DrawReflection(g);
             Theme.DrawPixels(g, figureImage, FigureArea, new Rectangle(0, 0, Avatar.Width, Avatar.Height));
+            DrawSnow(g);
+            DrawName(g);
             base.OnPaint(e);
         }
 
-        /// <summary>Leuchtender Boden mit Fluchtpunkt, wie bei einem Retro-Spiel.</summary>
+        private float Horizon { get { return Height * 0.46F; } }
+
+        /// <summary>Weicher Lichtschein am Horizont, damit der Boden lebt.</summary>
+        private void DrawHorizonGlow(Graphics g)
+        {
+            var rect = new Rectangle(CenterX - Width, (int)(Horizon - Height * 0.34F), Width * 2, (int)(Height * 0.5F));
+            using (var path = new GraphicsPath())
+            {
+                path.AddEllipse(rect);
+                using (var glow = new PathGradientBrush(path))
+                {
+                    glow.CenterColor = Color.FromArgb(95, Theme.Accent);
+                    glow.SurroundColors = new[] { Color.FromArgb(0, Theme.Accent) };
+                    g.FillPath(glow, path);
+                }
+            }
+        }
+
+        /// <summary>Leuchtender Boden mit Fluchtpunkt und heller Horizontlinie.</summary>
         private void DrawGrid(Graphics g)
         {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
             float vx = CenterX;
-            float horizon = Height * 0.46F;
+            float horizon = Horizon;
+            // Bodenlinien laufen langsam auf einen zu, das gibt Bewegung.
+            float shift = (time * 0.014F) % 1F;
             using (var pen = new Pen(Color.FromArgb(70, Theme.Accent), 1F))
             {
-                for (int i = -9; i <= 9; i++)
+                for (int i = -10; i <= 10; i++)
                 {
                     float bottomX = vx + i * (Width * 0.16F);
+                    pen.Color = Color.FromArgb(i == 0 ? 120 : 70, Theme.Accent);
                     g.DrawLine(pen, vx, horizon, bottomX, Height);
                 }
-                for (int k = 1; k <= 11; k++)
+                for (int k = 0; k <= 11; k++)
                 {
-                    float t = k / 11F;
+                    float t = (k + shift) / 11F;
+                    if (t <= 0F || t > 1F)
+                    {
+                        continue;
+                    }
                     float y = horizon + (Height - horizon) * (t * t);
-                    pen.Color = Color.FromArgb((int)(20 + 70 * t), Theme.Accent);
+                    pen.Color = Color.FromArgb((int)(18 + 80 * t), Theme.Accent);
                     g.DrawLine(pen, vx - Width * t, y, vx + Width * t, y);
                 }
+            }
+            using (var line = new Pen(Color.FromArgb(150, Theme.Mix(Theme.Accent, Color.White, 0.5F)), 2F))
+            {
+                g.DrawLine(line, vx - Width * 0.5F, horizon, vx + Width * 0.5F, horizon);
             }
         }
 
@@ -459,7 +548,9 @@ namespace NxLauncher
                 float cx = stars[i] * Width;
                 float cy = stars[i + 1] * Height;
                 float r = stars[i + 2];
-                int a = (int)(stars[i + 3] * 255);
+                // Funkeln: Helligkeit wandert langsam auf und ab.
+                float twinkle = 0.35F + 0.45F * (float)(0.5 + 0.5 * Math.Sin(time * 0.08 + stars[i + 3]));
+                int a = (int)(twinkle * 255);
                 using (var brush = new SolidBrush(Color.FromArgb(a, 236, 232, 247)))
                 {
                     g.FillPolygon(brush, new[]
@@ -471,17 +562,55 @@ namespace NxLauncher
             }
         }
 
+        private void DrawSnow(Graphics g)
+        {
+            for (int i = 0; i < snow.Length; i += 5)
+            {
+                float fall = (snow[i + 1] + time * snow[i + 3]) % 1F;
+                float cx = (snow[i] + (float)Math.Sin(time * 0.03 + snow[i + 4]) * 0.02F) * Width;
+                float cy = fall * Height;
+                float r = snow[i + 2];
+                int a = 90 + (int)(90 * (0.5 + 0.5 * Math.Sin(snow[i + 4])));
+                using (var brush = new SolidBrush(Color.FromArgb(a, 255, 255, 255)))
+                {
+                    g.FillEllipse(brush, cx - r, cy - r, r * 2, r * 2);
+                }
+            }
+        }
+
+        /// <summary>Gespiegelte, blasse Figur auf dem Boden.</summary>
+        private void DrawReflection(Graphics g)
+        {
+            int refH = (int)(FigH * 0.42F);
+            var dest = new[]
+            {
+                new Point(FigLeft, FigTop + FigH + refH),
+                new Point(FigLeft + FigW, FigTop + FigH + refH),
+                new Point(FigLeft, FigTop + FigH)
+            };
+            using (var attr = new ImageAttributes())
+            {
+                var matrix = new ColorMatrix { Matrix33 = 0.16F };
+                attr.SetColorMatrix(matrix);
+                InterpolationMode before = g.InterpolationMode;
+                g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                g.PixelOffsetMode = PixelOffsetMode.Half;
+                g.DrawImage(figureImage, dest, new Rectangle(0, 0, Avatar.Width, Avatar.Height), GraphicsUnit.Pixel, attr);
+                g.InterpolationMode = before;
+            }
+        }
+
         /// <summary>Runder Schein unter den Füßen.</summary>
         private void DrawStage(Graphics g)
         {
-            int w = FigW;
+            int w = (int)(FigW * 1.15F);
             var rect = new Rectangle(CenterX - w / 2, FigTop + FigH - w / 6, w, w / 3);
             using (var path = new GraphicsPath())
             {
                 path.AddEllipse(rect);
                 using (var glow = new PathGradientBrush(path))
                 {
-                    glow.CenterColor = Color.FromArgb(120, Theme.Accent);
+                    glow.CenterColor = Color.FromArgb(160, Theme.Accent);
                     glow.SurroundColors = new[] { Color.FromArgb(0, Theme.Accent) };
                     g.FillPath(glow, path);
                 }
@@ -505,8 +634,12 @@ namespace NxLauncher
                     g.FillPath(fill, path);
                     g.DrawPath(edge, path);
                 }
-                TextRenderer.DrawText(g, name, font, new Rectangle(x, y, w, h), Theme.Light,
+                TextRenderer.DrawText(g, name, font, new Rectangle(x + 8, y, w, h), Theme.Light,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                using (var dot = new SolidBrush(Theme.Good))
+                {
+                    g.FillEllipse(dot, x + 12, y + h / 2 - 4, 8, 8);
+                }
             }
         }
 
