@@ -78,6 +78,17 @@ public final class ChunkClear {
         return false;
     }
 
+    /** Entfernt diesen Block im eigenen Chunk. Für die Sprachsteuerung. */
+    public static void clear(Block block) {
+        Minecraft mc = Minecraft.getInstance();
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (block == null || block == Blocks.AIR || server == null || server.isPublished()
+                || mc.player == null || mc.level == null) {
+            return;
+        }
+        clear(mc, server, block);
+    }
+
     private static void clear(Minecraft mc, IntegratedServer server, Block block) {
         ResourceKey<Level> world = mc.level.dimension();
         BlockPos center = mc.player.blockPosition();

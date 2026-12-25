@@ -71,8 +71,8 @@ public enum Module {
     BREAK("Schnell abbauen", "5x so schnell",
             "Fast mining", "5x as fast", Category.FIGHT, false),
 
-    CLEAR("Block-Entferner", "Blocknamen in den Chat tippen; Punkt = Block vor dir",
-            "Block clearer", "Type a block name in chat; a dot = the block you look at", Category.WORLD, false),
+    CLEAR("Block-Entferner", "Blocknamen sagen oder tippen; löscht ihn im Chunk",
+            "Block clearer", "Say or type a block name; clears it in your chunk", Category.WORLD, false),
 
     HOPPER("Schnelle Trichter", "Tempo rechts einstellen",
             "Fast hoppers", "Set the speed on the right", Category.WORLD, false);

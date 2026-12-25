@@ -77,6 +77,7 @@ public class NxClient implements ClientModInitializer {
         SkinUpload.tick(mc);
         QuickJoin.tick(mc);
         SoloCheats.tick(mc);
+        Voice.tick(mc);
         Shaders.tick(mc);
     }
 
