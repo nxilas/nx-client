@@ -18,6 +18,8 @@ public enum Module {
             "Totem counter", "How many totems you have left", Category.HUD, true, 0.5, 0.75),
     MUSIC("Musik", "Dein Lied im Spiel",
             "Music", "Your song in the game", Category.HUD, true, 0.99, 0.98),
+    INVENTORY("Inventar", "Dein Inventar auf dem Bildschirm",
+            "Inventory", "Your inventory on the screen", Category.HUD, false, 0.99, 0.82),
 
     ZOOM("Zoom", "Taste halten",
             "Zoom", "Hold the key", Category.OPTIK, true),

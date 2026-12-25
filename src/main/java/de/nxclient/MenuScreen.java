@@ -14,7 +14,7 @@ public class MenuScreen extends Screen {
     private static final int W = 310;
     private static final int H = 260;
     private static final int SIDE = 78;
-    private static final int ROW = 26;
+    private static final int ROW = 23;
 
     private static Module.Category tab = Module.Category.HUD;
     private final Screen parent;
@@ -77,14 +77,14 @@ public class MenuScreen extends Screen {
             }
             boolean hover = Ui.inside(mouseX, mouseY, rx, ry, rw, ROW);
             g.fill(rx, ry, rx + rw, ry + ROW, hover ? Ui.ROW_HOVER : Ui.ROW);
-            g.drawString(this.font, m.title(), rx + 7, ry + 4, Ui.TEXT, false);
-            g.drawString(this.font, m.info(), rx + 7, ry + 14, Ui.MUTED, false);
-            Ui.toggle(g, rx + rw - 29, ry + 7, m.enabled);
+            g.drawString(this.font, m.title(), rx + 7, ry + 3, Ui.TEXT, false);
+            g.drawString(this.font, m.info(), rx + 7, ry + 13, Ui.MUTED, false);
+            Ui.toggle(g, rx + rw - 29, ry + 6, m.enabled);
             String label = extra(m);
             if (label != null) {
                 int bw = this.font.width(label) + 12;
                 int bx = rx + rw - 35 - bw;
-                Keys.draw(g, label, bx, ry + 6, bw, Ui.inside(mouseX, mouseY, bx, ry + 6, bw, 14), Keys.isWaiting(key(m)));
+                Keys.draw(g, label, bx, ry + 5, bw, Ui.inside(mouseX, mouseY, bx, ry + 5, bw, 14), Keys.isWaiting(key(m)));
             }
             ry += ROW + 2;
         }

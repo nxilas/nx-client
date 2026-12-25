@@ -69,6 +69,9 @@ public final class Hud {
         if (m == Module.TOTEMS) {
             return totems(g, preview);
         }
+        if (m == Module.INVENTORY) {
+            return inventory(g);
+        }
         if (m == Module.MUSIC) {
             return music(g, preview);
         }
@@ -156,6 +159,27 @@ public final class Hud {
         g.fill(x + 1, y + 1, x + 23, y + 23, 0xFF4A4650);
         g.renderItem(new ItemStack(Items.TOTEM_OF_UNDYING), x + 4, y + 4);
         Ui.centered(g, String.valueOf(count), x + 12, y + 26, count <= 1 ? 0xFFFF5C5C : Ui.TEXT);
+        return box;
+    }
+
+    /** Die drei Reihen vom Inventar, ohne Hotbar. */
+    private static Box inventory(GuiGraphics g) {
+        Minecraft mc = Minecraft.getInstance();
+        Box box = place(g, Module.INVENTORY, 9 * 18 + 5, 3 * 18 + 5);
+        int x = box.x();
+        int y = box.y();
+        g.fill(x, y, x + box.w(), y + box.h(), Ui.HUD_BG);
+        g.fill(x, y, x + box.w(), y + 1, Ui.ACCENT);
+        for (int i = 0; i < 27; i++) {
+            int sx = x + 3 + i % 9 * 18;
+            int sy = y + 3 + i / 9 * 18;
+            g.fill(sx, sy, sx + 17, sy + 17, 0x40FFFFFF);
+            ItemStack stack = mc.player == null ? ItemStack.EMPTY : mc.player.getInventory().getItem(9 + i);
+            if (!stack.isEmpty()) {
+                g.renderItem(stack, sx, sy);
+                g.renderItemDecorations(Ui.font(), stack, sx, sy);
+            }
+        }
         return box;
     }
 
