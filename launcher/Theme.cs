@@ -63,18 +63,74 @@ namespace NxLauncher
             return Color.FromArgb((int)(a.R + (b.R - a.R) * part), (int)(a.G + (b.G - a.G) * part), (int)(a.B + (b.B - a.B) * part));
         }
 
-        /// <summary>Rechteck mit ausgeschnittenen Pixelecken.</summary>
-        public static void Notch(Graphics g, Color color, Rectangle r, int corner)
+        /// <summary>Umriss mit runden Ecken.</summary>
+        public static GraphicsPath RoundPath(RectangleF r, float radius)
+        {
+            var path = new GraphicsPath();
+            float d = Math.Max(0.1F, Math.Min(radius * 2, Math.Min(r.Width, r.Height)));
+            path.AddArc(r.X, r.Y, d, d, 180, 90);
+            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+        /// <summary>Weich gezeichnete Fläche mit runden Ecken.</summary>
+        public static void Round(Graphics g, Color color, RectangleF r, float radius)
         {
             using (var brush = new SolidBrush(color))
             {
-                g.FillRectangle(brush, r.X + corner, r.Y, r.Width - corner * 2, corner);
-                g.FillRectangle(brush, r.X, r.Y + corner, r.Width, r.Height - corner * 2);
-                g.FillRectangle(brush, r.X + corner, r.Bottom - corner, r.Width - corner * 2, corner);
+                Round(g, brush, r, radius);
             }
         }
 
-        /// <summary>Malt das, was hinter einem Baustein liegt, damit die Pixelecken durchsichtig aussehen.</summary>
+        public static void Round(Graphics g, Brush brush, RectangleF r, float radius)
+        {
+            SmoothingMode smoothing = g.SmoothingMode;
+            PixelOffsetMode offset = g.PixelOffsetMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (GraphicsPath path = RoundPath(r, radius))
+            {
+                g.FillPath(brush, path);
+            }
+            g.SmoothingMode = smoothing;
+            g.PixelOffsetMode = offset;
+        }
+
+        /// <summary>Play-Dreieck mit runden Ecken.</summary>
+        public static void PlayMark(Graphics g, Color color, float x, float y, float size)
+        {
+            SmoothingMode before = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var points = new[] { new PointF(x - size * 0.55F, y - size * 0.8F), new PointF(x + size * 0.85F, y), new PointF(x - size * 0.55F, y + size * 0.8F) };
+            using (var brush = new SolidBrush(color))
+            using (var pen = new Pen(color, size * 0.5F) { LineJoin = LineJoin.Round })
+            {
+                g.FillPolygon(brush, points);
+                g.DrawPolygon(pen, points);
+            }
+            g.SmoothingMode = before;
+        }
+
+        /// <summary>Schriftzug mit runden Strichen für die linke Leiste.</summary>
+        public static Bitmap Logo()
+        {
+            var image = new Bitmap(76, 40);
+            using (Graphics g = Graphics.FromImage(image))
+            using (var color = new LinearGradientBrush(new Rectangle(0, 0, 76, 40), Mix(Accent, Color.White, 0.75F), Accent, 90F))
+            using (var pen = new Pen(color, 7F) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.DrawLines(pen, new[] { new Point(8, 32), new Point(8, 8), new Point(30, 32), new Point(30, 8) });
+                g.DrawLine(pen, 45, 8, 67, 32);
+                g.DrawLine(pen, 67, 8, 45, 32);
+            }
+            return image;
+        }
+
+        /// <summary>Malt das, was hinter einem Baustein liegt, damit die runden Ecken durchsichtig aussehen.</summary>
         public static void Behind(Graphics g, Control control)
         {
             Control parent = control.Parent;
@@ -158,11 +214,14 @@ namespace NxLauncher
         void PaintBackdrop(Graphics g);
     }
 
-    /// <summary>Fläche mit Pixelecken: Kasten auf der Startseite, Serverzeile oder Eingabefeld.</summary>
+    /// <summary>Fläche mit runden Ecken: Kasten auf der Startseite, Serverzeile oder Eingabefeld.</summary>
     internal sealed class NxBox : Panel, IBackdrop
     {
         private readonly Color fill;
         private readonly int corner;
+
+        /// <summary>Rand in der Farbe vom Launcher.</summary>
+        public bool Selected;
 
         public NxBox(Color fill, int corner)
         {
@@ -176,7 +235,13 @@ namespace NxLauncher
         public void PaintBackdrop(Graphics g)
         {
             Theme.Behind(g, this);
-            Theme.Notch(g, fill, new Rectangle(0, 0, Width, Height), corner);
+            if (Selected)
+            {
+                Theme.Round(g, Theme.Accent, new RectangleF(0, 0, Width, Height), corner);
+                Theme.Round(g, BackColor, new RectangleF(2, 2, Width - 4, Height - 4), corner - 2);
+                return;
+            }
+            Theme.Round(g, fill, new RectangleF(0, 0, Width, Height), corner);
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
@@ -185,13 +250,15 @@ namespace NxLauncher
         }
     }
 
-    /// <summary>Flacher Knopf mit heller Ober- und dunkler Unterkante, wie aus einem Pixelspiel.</summary>
+    /// <summary>Knopf mit runden Ecken und leichtem Verlauf.</summary>
     internal class NxButton : Button
     {
         /// <summary>Kleine zweite Zeile unter dem Text, z. B. die Version.</summary>
         public string Sub;
         /// <summary>Großer Hauptknopf mit Leuchten und Play-Dreieck.</summary>
         public bool Glow;
+        /// <summary>Ganz rund statt nur an den Ecken.</summary>
+        public bool Full;
         protected bool Hover;
         private bool down;
 
@@ -240,39 +307,33 @@ namespace NxLauncher
             {
                 color = Theme.Mix(color, Color.White, 0.12F);
             }
-            var face = new Rectangle(0, 0, Width, Height);
-            int pixel = Glow ? 3 : 2;
-            if (Glow)
-            {
-                // Dunkler Rand, damit der Knopf vor der Landschaft klar zu sehen ist.
-                Theme.Notch(g, Hover ? Theme.Light : Color.FromArgb(16, 11, 24), face, pixel);
-                face.Inflate(-pixel, -pixel);
-            }
-            int edge = Glow ? pixel * 2 : pixel;
             if (down)
             {
-                Theme.Notch(g, Theme.Mix(color, Color.Black, 0.12F), face, pixel);
+                color = Theme.Mix(color, Color.Black, 0.18F);
             }
-            else
-            {
-                Theme.Notch(g, Theme.Mix(color, Color.Black, 0.38F), face, pixel);
-                Theme.Notch(g, color, new Rectangle(face.X, face.Y, face.Width, face.Height - edge), pixel);
-                using (var light = new SolidBrush(Theme.Mix(color, Color.White, 0.28F)))
-                {
-                    g.FillRectangle(light, face.X + pixel, face.Y, face.Width - pixel * 2, Glow ? pixel : 1);
-                }
-            }
-            int press = down ? edge / 2 : -edge / 2;
+            var face = new RectangleF(0, 0, Width, Height);
             if (Glow)
             {
-                // Play-Dreieck aus Pixeln.
-                using (var white = new SolidBrush(Enabled ? Color.White : Theme.Muted))
+                // Weicher Schein rund um den großen Knopf.
+                for (int k = 0; k < 8; k++)
                 {
-                    for (int i = 0; i < 6; i++)
-                    {
-                        g.FillRectangle(white, 30 + i * pixel, Height / 2 + press - (6 - i) * pixel, pixel, (6 - i) * pixel * 2);
-                    }
+                    var ring = RectangleF.Inflate(face, -k, -k);
+                    Theme.Round(g, Color.FromArgb(Hover ? 20 : 13, Theme.Mix(color, Color.White, 0.35F)), ring, ring.Height / 2);
                 }
+                face.Inflate(-8, -8);
+            }
+            float radius = Glow || Full ? face.Height / 2 : Math.Min(10F, face.Height * 0.32F);
+            using (var fade = new LinearGradientBrush(new RectangleF(0, face.Y - 1, Width, face.Height + 2),
+                Theme.Mix(color, Color.White, Glow ? 0.20F : 0.07F), Theme.Mix(color, Color.Black, Glow ? 0.10F : 0.04F), 90F))
+            {
+                Theme.Round(g, fade, face, radius);
+            }
+            int press = 0;
+            if (Glow)
+            {
+                float cy = Height / 2F;
+                Theme.Round(g, Color.FromArgb(45, 255, 255, 255), new RectangleF(16, cy - 21, 42, 42), 21);
+                Theme.PlayMark(g, Enabled ? Color.White : Theme.Muted, 39, cy, 7.5F);
             }
             int lift = string.IsNullOrEmpty(Sub) ? 0 : 9;
             var area = new Rectangle(0, press - lift, Width, Height);
@@ -280,8 +341,8 @@ namespace NxLauncher
                 | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
             if (Glow)
             {
-                var shadow = new Rectangle(area.X + 2, area.Y + 2, area.Width, area.Height);
-                TextRenderer.DrawText(g, Text, Font, shadow, Theme.Mix(color, Color.Black, 0.5F), flags);
+                var shadow = new Rectangle(area.X, area.Y + 1, area.Width, area.Height);
+                TextRenderer.DrawText(g, Text, Font, shadow, Theme.Mix(color, Color.Black, 0.3F), flags);
             }
             TextRenderer.DrawText(g, Text, Font, area, Enabled ? ForeColor : Theme.Muted, flags);
             if (!string.IsNullOrEmpty(Sub))
@@ -295,10 +356,66 @@ namespace NxLauncher
         }
     }
 
-    /// <summary>Eintrag in der linken Leiste mit Pixelsymbol.</summary>
+    /// <summary>Dunkles Auswahlfeld mit runden Ecken.</summary>
+    internal sealed class NxCombo : ComboBox
+    {
+        public NxCombo()
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList;
+            FlatStyle = FlatStyle.Flat;
+            DrawMode = DrawMode.OwnerDrawFixed;
+            ItemHeight = 26;
+            BackColor = Theme.Row;
+            ForeColor = Theme.Light;
+            Cursor = Cursors.Hand;
+        }
+
+        protected override void OnDrawItem(DrawItemEventArgs e)
+        {
+            bool on = (e.State & DrawItemState.Selected) != 0;
+            using (var back = new SolidBrush(on ? Theme.Mix(Theme.Row, Theme.Accent, 0.5F) : Theme.Row))
+            {
+                e.Graphics.FillRectangle(back, e.Bounds);
+            }
+            if (e.Index >= 0)
+            {
+                TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, new Rectangle(e.Bounds.X + 8, e.Bounds.Y, e.Bounds.Width - 8, e.Bounds.Height),
+                    Theme.Light, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            }
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg != 0x000F)
+            {
+                return;
+            }
+            // Windows malt einen eckigen Rahmen, darum kommt das eigene Aussehen darüber.
+            using (Graphics window = Graphics.FromHwnd(Handle))
+            using (var image = new Bitmap(Math.Max(1, Width), Math.Max(1, Height)))
+            {
+                using (Graphics g = Graphics.FromImage(image))
+                {
+                    Theme.Behind(g, this);
+                    Theme.Round(g, Theme.Row, new RectangleF(0, 0, Width, Height), 9);
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    using (var pen = new Pen(Theme.Muted, 2F) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                    {
+                        float cy = Height / 2F;
+                        g.DrawLines(pen, new[] { new PointF(Width - 21, cy - 2), new PointF(Width - 16, cy + 3), new PointF(Width - 11, cy - 2) });
+                    }
+                    TextRenderer.DrawText(g, Text, Font, new Rectangle(10, 0, Width - 36, Height), Theme.Light, Theme.Row,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                }
+                window.DrawImage(image, 0, 0, Width, Height);
+            }
+        }
+    }
+
+    /// <summary>Eintrag in der linken Leiste mit Symbol.</summary>
     internal sealed class NxTab : NxButton
     {
-        private static readonly Image Icons = Images.Embedded("icons.png");
         private readonly int icon;
         private bool active;
 
@@ -328,20 +445,68 @@ namespace NxLauncher
             g.Clear(Theme.Side);
             if (active || Hover)
             {
-                var field = new Rectangle(8, 0, Width - 16, Height);
-                Theme.Notch(g, Theme.Mix(Theme.Side, active ? Theme.Accent : Color.White, active ? 0.32F : 0.06F), field, 3);
-                if (active)
+                Theme.Round(g, Theme.Mix(Theme.Side, active ? Theme.Accent : Color.White, active ? 0.38F : 0.06F),
+                    new RectangleF(10, 0, Width - 20, Height), 13);
+            }
+            Symbol(g, icon, active || Hover ? Theme.Light : Theme.Muted, 34, Height / 2F);
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(54, 0, Width - 62, Height), active || Hover ? Theme.Light : Theme.Muted,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+        }
+
+        /// <summary>Einfache Symbole aus runden Strichen, mittig um x/y.</summary>
+        private static void Symbol(Graphics g, int kind, Color color, float x, float y)
+        {
+            if (kind == 0)
+            {
+                Theme.PlayMark(g, color, x - 1, y, 8F);
+                return;
+            }
+            GraphicsState before = g.Save();
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TranslateTransform(x, y);
+            using (var pen = new Pen(color, 2F) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            using (var path = new GraphicsPath())
+            {
+                if (kind == 1)
                 {
-                    using (var stripe = new SolidBrush(Theme.Accent))
+                    // Paket
+                    g.DrawPolygon(pen, new[] { new PointF(0, -9), new PointF(8, -4.5F), new PointF(8, 4.5F), new PointF(0, 9), new PointF(-8, 4.5F), new PointF(-8, -4.5F) });
+                    g.DrawLines(pen, new[] { new PointF(-8, -4.5F), new PointF(0, 0), new PointF(8, -4.5F) });
+                    g.DrawLine(pen, 0, 0, 0, 9);
+                }
+                else if (kind == 2)
+                {
+                    // Umhang
+                    path.AddBezier(-4.5F, -8, -2, -5.5F, 2, -5.5F, 4.5F, -8);
+                    path.AddBezier(4.5F, -8, 6, -2, 7, 3, 8.5F, 7.5F);
+                    path.AddBezier(8.5F, 7.5F, 4, 10, -4, 10, -8.5F, 7.5F);
+                    path.CloseFigure();
+                    g.DrawPath(pen, path);
+                }
+                else if (kind == 3)
+                {
+                    // Person
+                    g.DrawEllipse(pen, -4, -9, 8, 8);
+                    path.AddArc(-8, 2, 16, 14, 180, 180);
+                    path.CloseFigure();
+                    g.DrawPath(pen, path);
+                }
+                else
+                {
+                    // Regler
+                    float[] knobs = { -3F, 4F, -1F };
+                    for (int i = 0; i < 3; i++)
                     {
-                        g.FillRectangle(stripe, 8, 3, 3, Height - 6);
+                        float line = -7 + i * 7;
+                        g.DrawLine(pen, -8, line, 8, line);
+                        using (var fill = new SolidBrush(color))
+                        {
+                            g.FillEllipse(fill, knobs[i] - 3, line - 3, 6, 6);
+                        }
                     }
                 }
             }
-            Theme.DrawPixels(g, Icons, new Rectangle(20, (Height - 24) / 2, 24, 24),
-                new Rectangle(icon * 12, active || Hover ? 12 : 0, 12, 12));
-            TextRenderer.DrawText(g, Text, Font, new Rectangle(54, 0, Width - 62, Height), active || Hover ? Theme.Light : Theme.Muted,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            g.Restore(before);
         }
     }
 
@@ -377,14 +542,21 @@ namespace NxLauncher
         {
             if (image != null)
             {
-                e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                e.Graphics.DrawImage(image, new Rectangle(0, 0, Width, Height));
+                using (var scaled = new Bitmap(Width, Height))
+                {
+                    using (Graphics g = Graphics.FromImage(scaled))
+                    {
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.DrawImage(image, new Rectangle(0, 0, Width, Height));
+                    }
+                    using (var brush = new TextureBrush(scaled))
+                    {
+                        Theme.Round(e.Graphics, brush, new RectangleF(0, 0, Width, Height), 10);
+                    }
+                }
                 return;
             }
-            using (var back = new SolidBrush(Theme.DarkAccent))
-            {
-                e.Graphics.FillRectangle(back, 0, 0, Width, Height);
-            }
+            Theme.Round(e.Graphics, Theme.DarkAccent, new RectangleF(0, 0, Width, Height), 10);
             using (var font = new Font("Segoe UI", 14F, FontStyle.Bold))
             {
                 TextRenderer.DrawText(e.Graphics, letter, font, new Rectangle(0, 0, Width, Height), Theme.Light,
@@ -425,7 +597,7 @@ namespace NxLauncher
         }
     }
 
-    /// <summary>Startseite: gemalte Pixel-Landschaft, davor die eigene Figur und leiser Schnee.</summary>
+    /// <summary>Startseite: gemalte Winterlandschaft, davor die eigene Figur und leiser Schnee.</summary>
     internal sealed class HeroPanel : Panel, IBackdrop
     {
         private const int Flakes = 46;
@@ -473,8 +645,8 @@ namespace NxLauncher
         private int CenterX { get { return Math.Max(360, Width - 300) / 2; } }
         private int Feet { get { return Height * 66 / 100; } }
 
-        /// <summary>Größe von einem Bildpunkt der Landschaft. Ein Skin-Pixel ist genau doppelt so groß.</summary>
-        private int Pixel { get { return Math.Max(3, (int)Math.Round(Math.Min(Height / 167F, Width / 200F))); } }
+        /// <summary>Größe einer Einheit der Landschaft. Ein Skin-Pixel ist ungefähr doppelt so groß.</summary>
+        private float Pixel { get { return Math.Max(3F, Math.Min(Height / 167F, Width / 200F)); } }
 
         private Rectangle FigureArea
         {
@@ -511,9 +683,10 @@ namespace NxLauncher
                 return;
             }
             int w = Math.Max(230, Math.Min(330, CenterX * 2 - 150));
-            int y = Feet + Pixel * 9;
-            launch.SetBounds(CenterX - w / 2, y, w, 70);
-            direct.SetBounds(CenterX - w / 2, y + 76, w, 32);
+            int y = Feet + (int)(Pixel * 6);
+            // Rundherum sind 8 Pixel für den Schein.
+            launch.SetBounds(CenterX - w / 2 - 8, y, w + 16, 82);
+            direct.SetBounds(CenterX - w / 2 + 30, y + 82, w - 60, 32);
         }
 
         protected override void OnResize(EventArgs e)
@@ -533,30 +706,15 @@ namespace NxLauncher
         /// <summary>Malt die Landschaft einmal, danach wird nur noch das fertige Bild gezeigt.</summary>
         private void PaintScene()
         {
-            int p = Pixel;
-            int w = (Width + p - 1) / p;
-            int h = (Height + p - 1) / p;
-            int[] pixels = Scene.Paint(w, h, CenterX / p, Feet / p, Theme.Accent.ToArgb());
-            using (var small = new Bitmap(w, h, PixelFormat.Format32bppRgb))
+            if (scene != null)
             {
-                BitmapData data = small.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
-                try
-                {
-                    Marshal.Copy(pixels, 0, data.Scan0, pixels.Length);
-                }
-                finally
-                {
-                    small.UnlockBits(data);
-                }
-                if (scene != null)
-                {
-                    scene.Dispose();
-                }
-                scene = new Bitmap(Width, Height, PixelFormat.Format32bppPArgb);
-                using (Graphics g = Graphics.FromImage(scene))
-                {
-                    Theme.DrawPixels(g, small, new Rectangle(0, 0, w * p, h * p), new Rectangle(0, 0, w, h));
-                }
+                scene.Dispose();
+            }
+            float unit = Pixel;
+            scene = new Bitmap(Width, Height, PixelFormat.Format32bppPArgb);
+            using (Graphics g = Graphics.FromImage(scene))
+            {
+                Scene.Paint(g, Width, Height, unit, CenterX / unit, Feet / unit, Theme.Accent);
             }
             DrawFigure();
         }
@@ -632,30 +790,34 @@ namespace NxLauncher
             base.OnPaint(e);
         }
 
-        /// <summary>Eckige Flocken im Raster der Landschaft. Die hinteren sind kleiner und langsamer.</summary>
+        /// <summary>Runde Flocken. Die hinteren sind kleiner und langsamer.</summary>
         private void DrawSnow(Graphics g, int from, int to, int size)
         {
-            int p = Pixel;
-            using (var brush = new SolidBrush(Color.FromArgb(size == 1 ? 120 : 190, 240, 240, 255)))
+            float p = Pixel;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var brush = new SolidBrush(Color.FromArgb(size == 1 ? 110 : 185, 240, 240, 255)))
             {
                 for (int i = from; i < to; i++)
                 {
                     float fall = (snow[i * 4 + 1] + time * (0.0016F + 0.0016F * snow[i * 4 + 2]) * size) % 1F;
                     float x = snow[i * 4] * Width + (float)Math.Sin(time * 0.03F + snow[i * 4 + 3] * 6.28F) * p * 4;
-                    int s = size == 1 ? p : p + p / 2;
-                    g.FillRectangle(brush, (int)(x / p) * p, (int)(fall * Feet / p) * p, s, s);
+                    float s = p * (0.55F + 0.35F * snow[i * 4 + 2]) * (size == 1 ? 1F : 1.5F);
+                    g.FillEllipse(brush, x, fall * Feet - s, s, s);
                 }
             }
         }
 
         private void DrawShadow(Graphics g)
         {
-            int p = Pixel;
-            using (var brush = new SolidBrush(Color.FromArgb(70, 30, 16, 60)))
+            float p = Pixel;
+            using (var brush = new SolidBrush(Color.FromArgb(26, 40, 20, 80)))
             {
-                g.FillRectangle(brush, CenterX - p * 15, Feet - p * 2, p * 30, p);
-                g.FillRectangle(brush, CenterX - p * 18, Feet - p, p * 36, p * 2);
-                g.FillRectangle(brush, CenterX - p * 14, Feet + p, p * 28, p);
+                for (int k = 0; k < 4; k++)
+                {
+                    float half = p * (19 - k * 2.5F);
+                    float high = p * (3.2F - k * 0.5F);
+                    g.FillEllipse(brush, CenterX - half, Feet - high, half * 2, high * 2);
+                }
             }
         }
 
@@ -668,10 +830,10 @@ namespace NxLauncher
                 int w = text + 43;
                 int x = CenterX - w / 2;
                 int y = Math.Max(10, FigureArea.Top + (int)(Figure.Top * Pixel / 2F) - 44);
-                Theme.Notch(g, Color.FromArgb(205, 14, 10, 22), new Rectangle(x, y, w, 32), 3);
+                Theme.Round(g, Color.FromArgb(190, 14, 10, 22), new RectangleF(x, y, w, 32), 16);
                 using (var dot = new SolidBrush(Theme.Good))
                 {
-                    g.FillRectangle(dot, x + 13, y + 12, 9, 9);
+                    g.FillEllipse(dot, x + 13, y + 12, 9, 9);
                 }
                 TextRenderer.DrawText(g, name, font, new Rectangle(x + 30, y - 1, text + 6, 32), Theme.Light,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
@@ -687,9 +849,9 @@ namespace NxLauncher
             using (var font = new Font("Segoe UI", 9F))
             {
                 int w = TextRenderer.MeasureText(info, font).Width + 20;
-                int y = direct.Visible ? direct.Bottom + 6 : launch.Bottom + 10;
+                int y = direct.Visible ? direct.Bottom + 6 : launch.Bottom + 2;
                 var area = new Rectangle(CenterX - w / 2, y, w, 24);
-                Theme.Notch(g, Color.FromArgb(150, 14, 10, 22), area, 3);
+                Theme.Round(g, Color.FromArgb(150, 14, 10, 22), area, 12);
                 TextRenderer.DrawText(g, info, font, area, Theme.Mix(Theme.Light, Theme.Muted, 0.35F),
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             }

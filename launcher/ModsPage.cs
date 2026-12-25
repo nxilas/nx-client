@@ -25,8 +25,9 @@ namespace NxLauncher
             using (var back = new SolidBrush(On ? Theme.Accent : Color.FromArgb(84, 80, 91)))
             using (var knob = new SolidBrush(Theme.Light))
             {
-                e.Graphics.FillRectangle(back, 0, 0, Width, Height);
-                e.Graphics.FillRectangle(knob, On ? Width - 17 : 3, 3, 14, Height - 6);
+                e.Graphics.Clear(BackColor);
+                Theme.Round(e.Graphics, back, new RectangleF(0, 0, Width, Height), Height / 2F);
+                Theme.Round(e.Graphics, knob, new RectangleF(On ? Width - 17 : 3, 3, Height - 6, Height - 6), Height / 2F);
             }
         }
     }
@@ -120,8 +121,9 @@ namespace NxLauncher
 
             search = new TextBox
             {
-                BackColor = Theme.Row, ForeColor = Theme.Light, BorderStyle = BorderStyle.FixedSingle,
-                Bounds = new Rectangle(244, 61, 280, 30), Font = new Font("Segoe UI", 12F), MaxLength = 80
+                BackColor = Theme.Row, ForeColor = Theme.Light, BorderStyle = BorderStyle.None,
+                Bounds = new Rectangle(12, 7, 256, 20), Font = new Font("Segoe UI", 10F), MaxLength = 80,
+                Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right
             };
             search.KeyDown += async (s, e) =>
             {
@@ -132,11 +134,14 @@ namespace NxLauncher
                     await Reload();
                 }
             };
-            Controls.Add(search);
-            sort = new ComboBox
+            Theme.Hint(search, L.T("Suchen ...", "Search ..."));
+            var field = new NxBox(Theme.Row, 10) { Bounds = new Rectangle(244, 60, 280, 32) };
+            field.Click += (s, e) => search.Focus();
+            field.Controls.Add(search);
+            Controls.Add(field);
+            sort = new NxCombo
             {
-                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Row, ForeColor = Theme.Light,
-                Bounds = new Rectangle(532, 62, 144, 30), Font = new Font("Segoe UI", 10F)
+                Bounds = new Rectangle(532, 60, 144, 32), Font = new Font("Segoe UI", 10F)
             };
             sort.Items.AddRange(new object[]
             {
@@ -181,7 +186,7 @@ namespace NxLauncher
 
             Stretch.Add(import, moveX: true);
             Stretch.Add(open, moveX: true);
-            Stretch.Add(search, growX: true);
+            Stretch.Add(field, growX: true);
             Stretch.Add(sort, moveX: true);
             Stretch.Add(go, moveX: true);
             Stretch.Add(list, growX: true, growY: true);
@@ -286,7 +291,7 @@ namespace NxLauncher
 
         private static Panel Row(string title, string info, Bitmap icon, out PictureBox picture)
         {
-            var row = new Panel { BackColor = Theme.Card, Size = new Size(384, 68), Margin = new Padding(4) };
+            var row = new NxBox(Theme.Card, 14) { Size = new Size(384, 68), Margin = new Padding(4) };
             picture = new PictureBox
             {
                 Bounds = new Rectangle(12, 12, ModManager.IconSize, ModManager.IconSize),

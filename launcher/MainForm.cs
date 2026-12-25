@@ -72,7 +72,7 @@ namespace NxLauncher
             var side = new Panel { BackColor = Theme.Side, Bounds = new Rectangle(0, 0, SideWidth, ClientSize.Height) };
             side.Controls.Add(new PictureBox
             {
-                Image = Images.Embedded("logo.png"), SizeMode = PictureBoxSizeMode.CenterImage, BackColor = Theme.Side,
+                Image = Theme.Logo(), SizeMode = PictureBoxSizeMode.CenterImage, BackColor = Theme.Side,
                 Bounds = new Rectangle(0, 18, SideWidth, 48)
             });
             Controls.Add(side);
@@ -102,7 +102,7 @@ namespace NxLauncher
                 await ShowFigure();
             };
 
-            serverCard = new NxBox(Color.FromArgb(228, Theme.Side), 4) { Bounds = new Rectangle(524, 24, 282, 200) };
+            serverCard = new NxBox(Color.FromArgb(222, Theme.Side), 18) { Bounds = new Rectangle(524, 24, 282, 200) };
             serverCard.Controls.Add(Theme.Text(L.T("Schnell beitreten", "Quick Join"), Theme.Light, 12F, true, 11, 12, 170, 28));
             Button refresh = Theme.Button(L.T("Neu laden", "Refresh"), Theme.Row, 190, 12, 80, 26);
             refresh.Font = new Font("Segoe UI", 8.5F);
@@ -110,7 +110,7 @@ namespace NxLauncher
             serverCard.Controls.Add(refresh);
             serverList = new Panel { BackColor = Color.Transparent, Bounds = new Rectangle(12, 50, 258, 58) };
             serverCard.Controls.Add(serverList);
-            serverField = new NxBox(Theme.Card, 3) { Bounds = new Rectangle(12, 114, 212, 34) };
+            serverField = new NxBox(Theme.Card, 11) { Bounds = new Rectangle(12, 114, 212, 34) };
             serverInput = new TextBox
             {
                 BackColor = Theme.Card, ForeColor = Theme.Light, BorderStyle = BorderStyle.None,
@@ -148,10 +148,9 @@ namespace NxLauncher
             Panel options = AddPage(side, L.T("Einstellungen", "Settings"), new Panel { BackColor = Theme.Back });
             options.Controls.Add(Theme.Text(L.T("Einstellungen", "Settings"), Theme.Light, 22F, true, 28, 20, 400, 48));
             options.Controls.Add(Theme.Text(L.T("Arbeitsspeicher für Minecraft", "Memory for Minecraft"), Theme.Light, 11F, false, 30, 92, 260, 28));
-            var memory = new ComboBox
+            var memory = new NxCombo
             {
-                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
-                BackColor = Theme.Row, ForeColor = Theme.Light, Bounds = new Rectangle(300, 90, 100, 28)
+                Bounds = new Rectangle(300, 90, 100, 28)
             };
             memory.Items.AddRange(new object[] { "2 GB", "4 GB", "6 GB", "8 GB" });
             memory.SelectedIndex = Math.Max(0, Math.Min(3, settings.MemoryGb / 2 - 1));
@@ -168,10 +167,9 @@ namespace NxLauncher
             options.Controls.Add(folder);
 
             options.Controls.Add(Theme.Text(L.T("Sprache", "Language"), Theme.Light, 11F, false, 30, 236, 260, 28));
-            var language = new ComboBox
+            var language = new NxCombo
             {
-                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
-                BackColor = Theme.Row, ForeColor = Theme.Light, Bounds = new Rectangle(300, 234, 140, 28)
+                Bounds = new Rectangle(300, 234, 140, 28)
             };
             language.Items.AddRange(new object[] { "Deutsch", "English" });
             language.SelectedIndex = L.English ? 1 : 0;
@@ -188,6 +186,7 @@ namespace NxLauncher
                 string hex = Colors[i];
                 bool on = string.Equals(hex, settings.Accent, StringComparison.OrdinalIgnoreCase);
                 Button swatch = Theme.Button(on ? "✓" : "", ColorTranslator.FromHtml(hex), 30 + i * 50, 326, 42, 42);
+                ((NxButton)swatch).Full = true;
                 swatch.Click += (s, e) =>
                 {
                     settings.Accent = hex;
@@ -436,7 +435,7 @@ namespace NxLauncher
 
         private Panel ServerRow(string address, int y)
         {
-            var row = new NxBox(Theme.Card, 3) { Bounds = new Rectangle(0, y, 258, 52) };
+            var row = new NxBox(Theme.Card, 13) { Bounds = new Rectangle(0, y, 258, 52) };
             var icon = new ServerIcon(address) { BackColor = Theme.Card, Bounds = new Rectangle(8, 8, 36, 36) };
             row.Controls.Add(icon);
             Label name = Theme.Text(address, Theme.Light, 10F, true, 48, 7, 118, 20);

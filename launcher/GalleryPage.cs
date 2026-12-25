@@ -118,21 +118,11 @@ namespace NxLauncher
 
         protected static Panel Tile(string symbol, string title, Bitmap preview, bool selected)
         {
-            var tile = new Panel
+            var tile = new NxBox(selected ? Theme.Row : Theme.Card, 16)
             {
-                BackColor = selected ? Theme.Row : Theme.Card, Size = new Size(134, 176),
+                Selected = selected, Size = new Size(134, 176),
                 Margin = new Padding(8), Cursor = Cursors.Hand
             };
-            if (selected)
-            {
-                tile.Paint += (s, e) =>
-                {
-                    using (var pen = new Pen(Theme.Accent, 2F))
-                    {
-                        e.Graphics.DrawRectangle(pen, 1, 1, tile.Width - 2, tile.Height - 2);
-                    }
-                };
-            }
             if (preview != null)
             {
                 tile.Controls.Add(new PictureBox { Image = preview, Bounds = new Rectangle(27, 10, 80, 128) });
