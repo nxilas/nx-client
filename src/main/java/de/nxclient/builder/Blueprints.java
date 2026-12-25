@@ -78,6 +78,8 @@ public final class Blueprints {
     public static final List<Entry> ALL = List.of(
             new Entry("house", "Starterhaus", "Mit Bett, Kiste und Ofen", "Starter house", "With bed, chest and furnace", Blueprints::house),
             new Entry("villa", "Moderne Villa", "Zwei Etagen und Pool", "Modern villa", "Two floors and a pool", Blueprints::villa),
+            new Entry("mansion", "Riesen-Villa", "101 x 101, mit Zimmern, Pool und Garten", "Giant villa", "101 x 101, with rooms, pool and garden", Mansion::small),
+            new Entry("estate", "Mega-Villa", "201 x 201, zwei Häuser und Irrgarten", "Mega villa", "201 x 201, two houses and a maze", Mansion::large),
             new Entry("tower", "Burgturm", "Drei Etagen mit Leiter", "Castle tower", "Three floors with ladder", Blueprints::tower),
             new Entry("arena", "PvP-Arena", "Rund, 31 Blöcke breit", "PvP arena", "Round, 31 blocks wide", Blueprints::arena),
             new Entry("fountain", "Brunnen", "Für deinen Vorplatz", "Fountain", "For your front yard", Blueprints::fountain),

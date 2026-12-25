@@ -27,7 +27,7 @@ public class MenuScreen extends Screen {
     private static final int SIDE = 88;
     private static final int GAP = 6;
     private static final int LOGO = 24;
-    private static final int STEP = 17;
+    private static final int STEP = 16;
     private static final int BAR = 30;
     private static final int ROW = 26;
     private static final int ROW_GAP = 3;
@@ -193,6 +193,7 @@ public class MenuScreen extends Screen {
             case REACH -> Items.DIAMOND_SPEAR;
             case MACE -> Items.COBWEB;
             case BREAK -> Items.DIAMOND_PICKAXE;
+            case HOPPER -> Items.HOPPER;
         };
     }
 
@@ -204,7 +205,7 @@ public class MenuScreen extends Screen {
     /** Text im Feld neben dem Schalter oder null. */
     private static String extra(Module m) {
         return key(m) != null ? Keys.label(key(m)) : m == Module.CROSSHAIR ? Lang.t("Ändern", "Edit")
-                : m == Module.MUSIC ? Music.placeName() : null;
+                : m == Module.MUSIC ? Music.placeName() : m == Module.HOPPER ? HopperSpeed.label() : null;
     }
 
     @Override
@@ -324,7 +325,7 @@ public class MenuScreen extends Screen {
         return listX() + listW() - SWITCH - 5 - (this.font.width(extra(m)) + 12);
     }
 
-    /** Oberkante der Einträge links: 0 = Alle, 1 bis 5 = Bereiche, danach mit Abstand die fünf Fenster. */
+    /** Oberkante der Einträge links: 0 = Alle, 1 bis 6 = Bereiche, danach mit Abstand die fünf Fenster. */
     private int sideY(int i) {
         return top() + LOGO + 5 + i * STEP + (i > Module.Category.values().length ? 8 : 0);
     }
@@ -365,14 +366,14 @@ public class MenuScreen extends Screen {
             if (hover && !on) {
                 Ui.round(g, x + 4, y, SIDE - 8, STEP - 2, 6, Ui.ROW_HOVER);
             }
-            g.drawString(this.font, sideName(i), x + 9, y + 5, on || hover ? Ui.TEXT : Ui.MUTED, false);
+            g.drawString(this.font, sideName(i), x + 9, y + 3, on || hover ? Ui.TEXT : Ui.MUTED, false);
             // Rechts steht, wie viele Funktionen gerade an sind.
             int count = 0;
             for (Module m : Module.values()) {
                 count += m.enabled && (c == null || m.category == c) ? 1 : 0;
             }
             String text = String.valueOf(count);
-            g.drawString(this.font, text, x + SIDE - 8 - this.font.width(text), y + 5,
+            g.drawString(this.font, text, x + SIDE - 8 - this.font.width(text), y + 3,
                     on ? Ui.TEXT : count > 0 ? Ui.ACCENT : Ui.OFF, false);
         }
     }
@@ -458,6 +459,9 @@ public class MenuScreen extends Screen {
         boolean onExtra = !onSwitch && extra(m) != null && mx >= extraX(m);
         if (onExtra && m == Module.MUSIC) {
             Music.place = (Music.place + 1) % 3;
+            Config.save();
+        } else if (onExtra && m == Module.HOPPER) {
+            HopperSpeed.setStep(HopperSpeed.step() + 1);
             Config.save();
         } else if (onExtra) {
             Keys.choose(key(m));

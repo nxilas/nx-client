@@ -29,7 +29,7 @@ final class BuildJob {
     final ServerLevel level;
     final boolean undo;
     private final boolean connect;
-    private final List<Step> steps = new ArrayList<>();
+    private final ArrayList<Step> steps = new ArrayList<>();
     private final List<Step> done = new ArrayList<>();
     private int next;
 
@@ -64,6 +64,13 @@ final class BuildJob {
             job.steps.add(this.done.get(i));
         }
         return job;
+    }
+
+    /** Die erledigten Schritte werden nicht mehr gebraucht. Bei großen Bauten spart das viel Speicher. */
+    void trim() {
+        this.steps.clear();
+        this.steps.trimToSize();
+        this.next = 0;
     }
 
     boolean changed() {

@@ -51,8 +51,9 @@ Der Nx Client hat einen eigenen Ordner: `%appdata%\.nxclient`. Deine normalen We
 - **Shulker-Vorschau:** Zeig im Inventar auf eine Shulker-Box und du siehst alles, was drin ist.
 - **Shader:** im Nx Menü unter Shader. Neun eigene mit Schatten, Spiegelungen im Wasser, Sonnenstrahlen und eigenem Himmel, dazu bekannte Packs wie Complementary und BSL (lädt Iris und Sodium von Modrinth, danach einmal neu starten).
 - **Item-Designs:** im Nx Menü unter Farben, z. B. Galaxie, Lava oder Regenbogen, bewegt und pro Gegenstand wählbar.
-- **Auto-Builder:** mit N oder im Nx Menü unter Bauen. Acht fertige Baupläne und eigene Dateien (.litematic, .schem, .nbt) mit Vorschau, Tempo und Rückgängig. Nur in deiner eigenen Einzelspielerwelt.
+- **Auto-Builder:** mit N oder im Nx Menü unter Bauen. Zehn fertige Baupläne (bis 201 x 201 Blöcke) und eigene Dateien (.litematic, .schem, .nbt) mit Vorschau, Tempo und Rückgängig. Nur in deiner eigenen Einzelspielerwelt.
 - **Low Fire:** Wenn du brennst, ist das Feuer nur unten im Bild.
 - **CurseForge:** im Launcher unter Mods. Öffnet die Webseite passend zum Spiel und baut ein, was du dort lädst.
 - **Partikel:** Totem, Totem-Animation, Raketen, Explosionen, Treffer und Tränke einzeln ausschalten.
+- **Schnelle Trichter (nur in deiner eigenen Einzelspielerwelt):** im Nx Menü unter Welt, 2x, 4x, 8x oder 64x.
 - **Bewegung und Kampf (nur in deiner eigenen Einzelspielerwelt):** Fliegen, Speed, Hoch springen, Kein Fallschaden, Unsterblich, Mehr Reichweite, Mace durch Netze, Schnell abbauen.

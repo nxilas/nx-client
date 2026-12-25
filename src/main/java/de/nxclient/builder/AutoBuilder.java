@@ -290,6 +290,7 @@ public final class AutoBuilder {
         stop = false;
         percent = -1;
         if (!now.undo && now.changed()) {
+            now.trim();
             HISTORY.push(now);
             if (HISTORY.size() > MAX_UNDO) {
                 HISTORY.removeLast();

@@ -38,6 +38,9 @@ public final class Config {
             if (root.has("musicPlace")) {
                 Music.place = Math.floorMod(root.get("musicPlace").getAsInt(), 3);
             }
+            if (root.has("hopperSpeed")) {
+                HopperSpeed.setStep(root.get("hopperSpeed").getAsInt());
+            }
             if (root.has("buildSpeed")) {
                 AutoBuilder.speed = Math.floorMod(root.get("buildSpeed").getAsInt(), 4);
             }
@@ -64,6 +67,7 @@ public final class Config {
         JsonObject root = new JsonObject();
         root.addProperty("version", 3);
         root.addProperty("musicPlace", Music.place);
+        root.addProperty("hopperSpeed", HopperSpeed.step());
         root.addProperty("buildSpeed", AutoBuilder.speed);
         root.addProperty("buildClear", AutoBuilder.clear);
         for (Module m : Module.values()) {

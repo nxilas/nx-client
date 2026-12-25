@@ -69,11 +69,15 @@ public enum Module {
     MACE("Mace durch Netze", "Durch Spinnweben schlagen",
             "Mace through webs", "Hit through cobwebs", Category.FIGHT, false),
     BREAK("Schnell abbauen", "5x so schnell",
-            "Fast mining", "5x as fast", Category.FIGHT, false);
+            "Fast mining", "5x as fast", Category.FIGHT, false),
+
+    HOPPER("Schnelle Trichter", "Tempo rechts einstellen",
+            "Fast hoppers", "Set the speed on the right", Category.WORLD, false);
 
     public enum Category {
         HUD("HUD", "HUD", false), OPTIK("Optik", "Visuals", false), PARTICLES("Partikel", "Particles", false),
-        MOVE("Bewegung", "Movement", true), FIGHT("Kampf", "Combat", true);
+        MOVE("Bewegung", "Movement", true), FIGHT("Kampf", "Combat", true),
+        WORLD("Welt", "World", true);
 
         private final String de;
         private final String en;

@@ -71,6 +71,8 @@ public class BuildScreen extends Screen {
         Item item = i >= own() ? Items.FILLED_MAP : switch (Blueprints.ALL.get(i).id()) {
             case "house" -> Items.OAK_DOOR;
             case "villa" -> Items.QUARTZ_BLOCK;
+            case "mansion" -> Items.DIAMOND_BLOCK;
+            case "estate" -> Items.NETHER_STAR;
             case "tower" -> Items.STONE_BRICKS;
             case "arena" -> Items.NETHERITE_SWORD;
             case "fountain" -> Items.WATER_BUCKET;
