@@ -50,5 +50,6 @@ Der Nx Client hat einen eigenen Ordner: `%appdata%\.nxclient`. Deine normalen We
 - **Shulker-Vorschau:** Zeig im Inventar auf eine Shulker-Box und du siehst alles, was drin ist.
 - **Shader:** im Nx Menü unter Shader. Neun eigene mit Schatten, Spiegelungen im Wasser, Sonnenstrahlen und eigenem Himmel, dazu bekannte Packs wie Complementary und BSL (lädt Iris und Sodium von Modrinth, danach einmal neu starten).
 - **Item-Designs:** im Nx Menü unter Farben, z. B. Galaxie, Lava oder Regenbogen, bewegt und pro Gegenstand wählbar.
+- **Low Fire:** Wenn du brennst, ist das Feuer nur unten im Bild.
 - **Partikel:** Totem, Totem-Animation, Raketen, Explosionen, Treffer und Tränke einzeln ausschalten.
 - **Bewegung und Kampf (nur in deiner eigenen Einzelspielerwelt):** Fliegen, Speed, Hoch springen, Kein Fallschaden, Unsterblich, Mehr Reichweite, Mace durch Netze, Schnell abbauen.

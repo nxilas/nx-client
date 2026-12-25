@@ -29,6 +29,8 @@ public enum Module {
             "Title screen", "Nx title screen", Category.OPTIK, true),
     NO_SHAKE("Kein Wackeln", "Bild bleibt ruhig bei Schaden",
             "No shaking", "Steady view when hurt", Category.OPTIK, true),
+    LOW_FIRE("Low Fire", "Feuer nur unten im Bild",
+            "Low fire", "Fire only at the bottom", Category.OPTIK, true),
     HITBOX("Mace-Hitboxen", "Wenn ein Mace in der Hotbar ist",
             "Mace hitboxes", "When a mace is in your hotbar", Category.OPTIK, true),
     CROSSHAIR("Eigenes Fadenkreuz", "Aussuchen und selber malen",

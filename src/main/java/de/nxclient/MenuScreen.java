@@ -174,6 +174,7 @@ public class MenuScreen extends Screen {
             case FULLBRIGHT -> Items.LANTERN;
             case TITLE -> Items.PAINTING;
             case NO_SHAKE -> Items.END_CRYSTAL;
+            case LOW_FIRE -> Items.FIRE_CHARGE;
             case HITBOX -> Items.MACE;
             case CROSSHAIR -> Items.TARGET;
             case DANCE -> Items.JUKEBOX;
