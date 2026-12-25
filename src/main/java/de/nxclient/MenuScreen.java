@@ -193,6 +193,7 @@ public class MenuScreen extends Screen {
             case MACE -> Items.COBWEB;
             case BREAK -> Items.DIAMOND_PICKAXE;
             case HOPPER -> Items.HOPPER;
+            case GROWTH -> Items.WHEAT;
         };
     }
 
@@ -204,7 +205,8 @@ public class MenuScreen extends Screen {
     /** Text im Feld neben dem Schalter oder null. */
     private static String extra(Module m) {
         return key(m) != null ? Keys.label(key(m)) : m == Module.CROSSHAIR ? Lang.t("Ändern", "Edit")
-                : m == Module.MUSIC ? Music.placeName() : m == Module.HOPPER ? HopperSpeed.label() : null;
+                : m == Module.MUSIC ? Music.placeName() : m == Module.HOPPER ? HopperSpeed.label()
+                : m == Module.GROWTH ? Lang.t("Liste", "List") : null;
     }
 
     @Override
@@ -461,6 +463,9 @@ public class MenuScreen extends Screen {
         } else if (onExtra && m == Module.HOPPER) {
             Ui.click();
             Minecraft.getInstance().setScreen(new HopperScreen(this));
+        } else if (onExtra && m == Module.GROWTH) {
+            Ui.click();
+            Minecraft.getInstance().setScreen(new GrowthScreen(this));
         } else if (onExtra) {
             Keys.choose(key(m));
         } else {
