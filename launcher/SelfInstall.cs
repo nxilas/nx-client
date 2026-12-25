@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -15,6 +16,8 @@ namespace NxLauncher
     {
         private const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\NxLauncher";
         private const string LinkName = "Nx Client.lnk";
+        /// <summary>Bei jedem neuen Symbol hochzählen. Windows merkt sich Bilder pro Dateiname und zeigt sonst das alte.</summary>
+        private const string IconName = "nx-symbol-2.ico";
 
         private static string Folder
         {
@@ -44,9 +47,10 @@ namespace NxLauncher
                 }
                 if (first)
                 {
-                    Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), LinkName), Target);
-                    Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), LinkName), Target);
-                    Register();
+                    string icon = WriteIcon();
+                    Shortcut(DesktopLink, Target, icon);
+                    Shortcut(MenuLink, Target, icon);
+                    Register(icon);
                 }
                 Process.Start(Target);
                 return true;
@@ -58,7 +62,67 @@ namespace NxLauncher
             }
         }
 
-        public static void Shortcut(string file, string target)
+        private static string DesktopLink
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), LinkName); }
+        }
+
+        private static string MenuLink
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), LinkName); }
+        }
+
+        [DllImport("shell32.dll")]
+        private static extern void SHChangeNotify(int change, int flags, IntPtr first, IntPtr second);
+
+        private static string WriteIcon()
+        {
+            string file = Path.Combine(Folder, IconName);
+            using (Stream source = typeof(SelfInstall).Assembly.GetManifestResourceStream("icon.ico"))
+            using (FileStream target = File.Create(file))
+            {
+                source.CopyTo(target);
+            }
+            return file;
+        }
+
+        /// <summary>Tauscht nach einem Update das Symbol auf dem Desktop und im Startmenü aus.</summary>
+        public static void RefreshIcon()
+        {
+            try
+            {
+                if (!string.Equals(Application.ExecutablePath, Target, StringComparison.OrdinalIgnoreCase)
+                    || File.Exists(Path.Combine(Folder, IconName)))
+                {
+                    return;
+                }
+                string icon = WriteIcon();
+                // Wer das Symbol gelöscht hat, bekommt es nicht wieder.
+                foreach (string link in new[] { DesktopLink, MenuLink })
+                {
+                    if (File.Exists(link))
+                    {
+                        Shortcut(link, Target, icon);
+                    }
+                }
+                Register(icon);
+                foreach (string old in Directory.GetFiles(Folder, "nx-symbol-*.ico"))
+                {
+                    if (!string.Equals(old, icon, StringComparison.OrdinalIgnoreCase))
+                    {
+                        File.Delete(old);
+                    }
+                }
+                // Sagt Windows, dass es die Symbole neu zeichnen soll.
+                SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
+            }
+            catch (Exception)
+            {
+                // Nur Aussehen, darf nie den Start verhindern.
+            }
+        }
+
+        public static void Shortcut(string file, string target, string icon)
         {
             Type type = Type.GetTypeFromProgID("WScript.Shell");
             object shell = Activator.CreateInstance(type);
@@ -66,16 +130,16 @@ namespace NxLauncher
             Type linkType = link.GetType();
             linkType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, new object[] { target });
             linkType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { Path.GetDirectoryName(target) });
-            linkType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { target + ",0" });
+            linkType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { icon + ",0" });
             linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
         }
 
-        private static void Register()
+        private static void Register(string icon)
         {
             using (RegistryKey key = Registry.CurrentUser.CreateSubKey(Key))
             {
                 key.SetValue("DisplayName", "Nx Client");
-                key.SetValue("DisplayIcon", Target);
+                key.SetValue("DisplayIcon", icon);
                 key.SetValue("Publisher", "nxilas");
                 key.SetValue("InstallLocation", Folder);
                 key.SetValue("UninstallString", "\"" + Target + "\" --uninstall");
@@ -95,6 +159,7 @@ namespace NxLauncher
             File.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), LinkName));
             File.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), LinkName));
             Registry.CurrentUser.DeleteSubKeyTree(Key, false);
+            File.Delete(Path.Combine(Folder, IconName));
             if (string.Equals(Application.ExecutablePath, Target, StringComparison.OrdinalIgnoreCase))
             {
                 // Ein laufendes Programm kann sich nicht selbst löschen, darum kurz danach.

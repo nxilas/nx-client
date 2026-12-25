@@ -67,8 +67,8 @@ namespace NxLauncher
                 }
                 string loader = await Installer.FindLoader();
                 File.WriteAllText(Path.Combine(instance, "mmc-pack.json"), Pack(loader), new UTF8Encoding(false));
-                WriteIcon();
             }
+            WriteIcon();
             await new Installer(minecraft, GameDir).InstallGame(status);
             WriteConfig(config, memoryGb);
         }

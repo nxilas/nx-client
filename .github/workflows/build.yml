@@ -72,6 +72,18 @@ jobs:
           $l = Get-Process Nx-Launcher -ErrorAction SilentlyContinue
           if (-not $l) { throw 'Installierte App laeuft nicht' }
           $l | Stop-Process
+          # Update mit altem Symbol nachstellen: Es muss ausgetauscht werden.
+          $dir = "$env:LOCALAPPDATA/Programs/Nx Client"
+          $lnk = [Environment]::GetFolderPath('DesktopDirectory') + '/Nx Client.lnk'
+          Start-Sleep 1
+          Remove-Item "$dir/nx-symbol-*.ico"
+          $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+          $s.IconLocation = "$app,0"; $s.Save()
+          Start-Process $app; Start-Sleep 5
+          Get-Process Nx-Launcher -ErrorAction SilentlyContinue | Stop-Process
+          $now = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).IconLocation
+          echo "Symbol: $now"
+          if ($now -notlike '*nx-symbol-*' -or -not (Test-Path "$dir/nx-symbol-*.ico")) { throw 'Symbol nicht ausgetauscht' }
       - uses: actions/upload-artifact@v4
         with:
           name: Nx-Launcher
