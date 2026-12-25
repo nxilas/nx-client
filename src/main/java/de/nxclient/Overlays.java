@@ -115,7 +115,11 @@ public final class Overlays {
         }
         if (Module.BLOCKS.enabled && mc.hasSingleplayerServer()) {
             for (Found f : FOUND) {
-                Gizmos.cuboid(new AABB(f.pos()), GizmoStyle.stroke(f.color(), 2.0F));
+                int c = f.color() & 0xFFFFFF;
+                AABB box = new AABB(f.pos());
+                // Erst gefülltes, halb durchsichtiges Leuchten in der Farbe, dann ein klarer Rand.
+                Gizmos.cuboid(box, GizmoStyle.fill(0x66000000 | c));
+                Gizmos.cuboid(box, GizmoStyle.stroke(0xFF000000 | c, 2.0F));
             }
         }
     }
