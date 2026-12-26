@@ -61,3 +61,11 @@ rainbow|Regenbogen|Rainbow
 ember|Glut|Ember
 star|Sternbild|Constellation
 autumn|Herbst|Autumn
+money|Geld|Money
+katana|Katana|Katana
+soda|Dose|Soda
+cool|Cool|Cool
+pizza|Pizza|Pizza
+ghost|Geist|Ghost
+dollar|Dollar|Dollar
+alien|Alien|Alien
