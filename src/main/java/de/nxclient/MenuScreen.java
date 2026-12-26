@@ -196,6 +196,7 @@ public class MenuScreen extends Screen {
             case GROWTH -> Items.WHEAT;
             case CHUNKS -> Items.GLASS;
             case HITBOXES -> Items.ARMOR_STAND;
+            case HEARTS -> Items.APPLE;
             case BLOCKS -> Items.ANCIENT_DEBRIS;
         };
     }

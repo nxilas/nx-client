@@ -5,7 +5,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
+import net.minecraft.gizmos.TextGizmo;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -125,6 +127,9 @@ public final class Overlays {
         if (Module.HITBOXES.enabled) {
             hitboxes(mc, partialTick);
         }
+        if (Module.HEARTS.enabled) {
+            health(mc, partialTick);
+        }
         if (Module.BLOCKS.enabled) {
             for (Found f : FOUND) {
                 int c = f.color() & 0xFFFFFF;
@@ -162,5 +167,38 @@ public final class Overlays {
             AABB box = entity.getBoundingBox().move(shown.subtract(now));
             Gizmos.cuboid(box, GizmoStyle.stroke(hitboxColor, 2.0F));
         }
+    }
+
+    /** Lebenspunkte als Zahl über dem Kopf, grün (voll) bis rot (fast tot). Nur sichtbare Spieler. */
+    private static void health(Minecraft mc, float partialTick) {
+        for (Player p : mc.level.players()) {
+            if (p == mc.player || p.isInvisible() || !p.isAlive()) {
+                continue;
+            }
+            float max = p.getMaxHealth();
+            if (max <= 0) {
+                continue;
+            }
+            float hp = Math.min(p.getHealth(), max);
+            Vec3 b = p.getPosition(partialTick);
+            Vec3 at = new Vec3(b.x, b.y + p.getBbHeight() + 0.55, b.z);
+            String txt = String.valueOf((int) Math.ceil(hp));
+            Gizmos.billboardText(txt, at,
+                    TextGizmo.Style.forColorAndCentered(0xFF000000 | healthColor(hp / max)).withScale(0.32F));
+        }
+    }
+
+    /** 1.0 = grün, 0.5 = gelb, 0.0 = rot. */
+    private static int healthColor(float r) {
+        r = Math.clamp(r, 0F, 1F);
+        int red, green;
+        if (r < 0.5F) {
+            red = 0xE2;
+            green = (int) (0x3B + (0xC2 - 0x3B) * (r / 0.5F));
+        } else {
+            red = (int) (0xE0 + (0x3B - 0xE0) * ((r - 0.5F) / 0.5F));
+            green = 0xE0;
+        }
+        return (red << 16) | (green << 8) | 0x3A;
     }
 }

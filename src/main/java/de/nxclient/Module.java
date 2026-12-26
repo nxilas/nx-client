@@ -43,6 +43,8 @@ public enum Module {
             "Chunk borders", "Edges of the chunks, pick the color", Category.OPTIK, false),
     HITBOXES("Hitboxen", "Hitboxen aller Spieler, Farbe wählbar",
             "Hitboxes", "Hitboxes of all players, pick the color", Category.OPTIK, false),
+    HEARTS("Leben über Kopf", "Lebenspunkte anderer Spieler anzeigen",
+            "Health above head", "Show other players' health", Category.OPTIK, false),
 
     P_TOTEM("Totem-Partikel", "Beim Totem-Pop",
             "Totem particles", "When a totem pops", Category.PARTICLES, true),
