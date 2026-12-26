@@ -8,7 +8,7 @@
     <RootNamespace>NxLauncher</RootNamespace>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <BuildNumber Condition="'$(BuildNumber)' == ''">0</BuildNumber>
-    <Version>2.38.1.$(BuildNumber)</Version>
+    <Version>2.38.2.$(BuildNumber)</Version>
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
