@@ -69,3 +69,9 @@ pizza|Pizza|Pizza
 ghost|Geist|Ghost
 dollar|Dollar|Dollar
 alien|Alien|Alien
+peaks|Berge|Peaks
+forest|Wald|Forest
+volcano|Vulkan|Volcano
+beach|Strand|Beach
+space|Weltraum|Space
+winter|Winter|Winter
