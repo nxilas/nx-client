@@ -80,7 +80,7 @@ public enum Module {
 
     GROWTH("Wachstum", "Pflanzen in der Liste rechts", "Growth", "Plants in the list on the right", Category.WORLD, false),
 
-    BLOCKS("Blöcke finden", "Blöcke aus der Liste hervorheben", "Block finder", "Highlight the blocks from the list", Category.WORLD, false);
+    BLOCKS("Blöcke umfärben", "Blöcke aus der Liste einfärben", "Recolor blocks", "Recolor the blocks from the list", Category.OPTIK, false);
 
     public enum Category {
         HUD("HUD", "HUD", false), OPTIK("Optik", "Visuals", false), PARTICLES("Partikel", "Particles", false),

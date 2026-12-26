@@ -6,10 +6,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -17,7 +20,7 @@ import java.util.List;
 
 /**
  * Zusätzliche Dinge in der Welt: Chunk-Grenzen und Hitboxen (überall) sowie das Hervorheben von Blöcken
- * aus der Liste (nur in der eigenen Welt). Alles mit frei wählbaren Farben.
+ * aus der Liste (nur sichtbare, daher serverfreundlich). Alles mit frei wählbaren Farben.
  */
 public final class Overlays {
     private static int chunkColor = 0xFFF2C14E;
@@ -30,7 +33,7 @@ public final class Overlays {
     private static final List<Found> FOUND = new ArrayList<>();
     private static final int SCAN_RADIUS = 18;
     private static final int SCAN_EVERY = 12;
-    private static final int MAX_FOUND = 800;
+    private static final int MAX_FOUND = 500;
     private static int scanTimer;
 
     private Overlays() {
@@ -65,7 +68,7 @@ public final class Overlays {
 
     /** Sucht die Blöcke aus der Liste in der Nähe, aber nur selten, damit es flüssig bleibt. */
     private static void tick(Minecraft mc) {
-        if (!Module.BLOCKS.enabled || mc.player == null || mc.level == null || !mc.hasSingleplayerServer()) {
+        if (!Module.BLOCKS.enabled || mc.player == null || mc.level == null) {
             if (!FOUND.isEmpty()) {
                 FOUND.clear();
             }
@@ -80,6 +83,7 @@ public final class Overlays {
 
     private static void scan(Minecraft mc) {
         FOUND.clear();
+        Vec3 eye = mc.player.getEyePosition();
         BlockPos center = mc.player.blockPosition();
         int minY = Math.max(mc.level.getMinY(), center.getY() - SCAN_RADIUS);
         int maxY = Math.min(mc.level.getMaxY(), center.getY() + SCAN_RADIUS);
@@ -90,7 +94,7 @@ public final class Overlays {
                     pos.set(center.getX() + x, y, center.getZ() + z);
                     BlockState state = mc.level.getBlockState(pos);
                     int color = BlockMarks.colorOf(state.getBlock());
-                    if (color != -1) {
+                    if (color != -1 && visible(mc, eye, pos)) {
                         FOUND.add(new Found(pos.immutable(), 0xFF000000 | color));
                         if (FOUND.size() >= MAX_FOUND) {
                             return;
@@ -99,6 +103,14 @@ public final class Overlays {
                 }
             }
         }
+    }
+
+    /** Nur Blöcke umfärben, die man wirklich sehen kann – so ist es kein Röntgen und auf Servern erlaubt. */
+    private static boolean visible(Minecraft mc, Vec3 eye, BlockPos pos) {
+        Vec3 target = Vec3.atCenterOf(pos);
+        BlockHitResult hit = mc.level.clip(new ClipContext(eye, target,
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
+        return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(pos);
     }
 
     /** Wird beim Zeichnen der Welt aufgerufen (dort, wo auch F3 die Gizmos malt). */
@@ -113,12 +125,12 @@ public final class Overlays {
         if (Module.HITBOXES.enabled) {
             hitboxes(mc, partialTick);
         }
-        if (Module.BLOCKS.enabled && mc.hasSingleplayerServer()) {
+        if (Module.BLOCKS.enabled) {
             for (Found f : FOUND) {
                 int c = f.color() & 0xFFFFFF;
                 AABB box = new AABB(f.pos());
                 // Erst gefülltes, halb durchsichtiges Leuchten in der Farbe, dann ein klarer Rand.
-                Gizmos.cuboid(box, GizmoStyle.fill(0x66000000 | c));
+                Gizmos.cuboid(box, GizmoStyle.fill(0x99000000 | c));
                 Gizmos.cuboid(box, GizmoStyle.stroke(0xFF000000 | c, 2.0F));
             }
         }

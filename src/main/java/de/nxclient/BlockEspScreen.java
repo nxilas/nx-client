@@ -77,11 +77,10 @@ public class BlockEspScreen extends Screen {
         int y = top();
         g.fill(x, y, x + W, y + H, 0xFF1E1C22);
         g.fill(x, y, x + W, y + 1, Ui.ACCENT);
-        g.drawString(this.font, Lang.t("Blöcke finden", "Block finder"), x + 10, y + 9, Ui.TEXT, true);
+        g.drawString(this.font, Lang.t("Blöcke umfärben", "Recolor blocks"), x + 10, y + 9, Ui.TEXT, true);
         String hint = Module.BLOCKS.enabled
-                ? (Minecraft.getInstance().hasSingleplayerServer() ? Lang.t("eigene Welt", "your world")
-                : Lang.t("nur in eigener Welt", "only in your world"))
-                : Lang.t("Modul \"Blöcke finden\" ist aus", "\"Block finder\" is off");
+                ? Lang.t("an – nur sichtbare Blöcke", "on – visible blocks only")
+                : Lang.t("Modul \"Blöcke umfärben\" ist aus", "\"Recolor blocks\" is off");
         g.drawString(this.font, hint, x + W - 8 - this.font.width(hint), y + 10, Ui.MUTED, true);
 
         addHover(g, mouseX, mouseY);
