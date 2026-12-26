@@ -332,9 +332,14 @@ public class MenuScreen extends Screen {
         return listX() + listW() - SWITCH - 5 - (this.font.width(extra(m)) + 12);
     }
 
+    /** Knopfhöhe links, schrumpft bei kleinem Fenster, damit immer alle Einträge passen. */
+    private int step() {
+        return Math.clamp((h() - 44) / sideCount(), 11, STEP);
+    }
+
     /** Oberkante der Einträge links: 0 = Alle, 1 bis 6 = Bereiche, danach mit Abstand die fünf Fenster. */
     private int sideY(int i) {
-        return top() + LOGO + 5 + i * STEP + (i > Module.Category.values().length ? 8 : 0);
+        return top() + LOGO + 5 + i * step() + (i > Module.Category.values().length ? 8 : 0);
     }
 
     private static String sideName(int i) {
@@ -353,25 +358,25 @@ public class MenuScreen extends Screen {
         int categories = Module.Category.values().length;
         g.blit(RenderPipelines.GUI_TEXTURED, LOGO_IMAGE, x + 6, top() - 1, 0, 0, 42, 22, 608, 320, 608, 320, Ui.mix(Ui.ACCENT, 0xFFFFFFFF, 0.25F));
         g.drawString(this.font, "Client", x + 50, top() + 7, Ui.TEXT, true);
-        Ui.panel(g, x, top() + LOGO, SIDE, sideY(sideCount() - 1) + STEP + 3 - top() - LOGO);
+        Ui.panel(g, x, top() + LOGO, SIDE, sideY(sideCount() - 1) + step() + 3 - top() - LOGO);
         g.fill(x + 10, sideY(categories + 1) - 5, x + SIDE - 10, sideY(categories + 1) - 4, LINE);
         // Die Markierung gleitet zum ausgesuchten Bereich.
         int goal = sideY(tab == null ? 0 : tab.ordinal() + 1);
         this.mark = this.mark < 0 ? goal : ease(this.mark, goal, 18);
         if (this.search.isBlank()) {
-            Ui.round(g, x + 4, this.mark, SIDE - 8, STEP - 2, 6, Ui.ACCENT_DARK);
+            Ui.round(g, x + 4, this.mark, SIDE - 8, step() - 2, 6, Ui.ACCENT_DARK);
         }
         for (int i = 0; i < sideCount(); i++) {
             int y = sideY(i);
-            boolean hover = Ui.inside(mouseX, mouseY, x + 4, y, SIDE - 8, STEP - 2);
+            boolean hover = Ui.inside(mouseX, mouseY, x + 4, y, SIDE - 8, step() - 2);
             if (i > categories) {
-                Ui.button(g, sideName(i), x + 4, y, SIDE - 8, STEP - 2, hover);
+                Ui.button(g, sideName(i), x + 4, y, SIDE - 8, step() - 2, hover);
                 continue;
             }
             Module.Category c = i == 0 ? null : Module.Category.values()[i - 1];
             boolean on = this.search.isBlank() && c == tab;
             if (hover && !on) {
-                Ui.round(g, x + 4, y, SIDE - 8, STEP - 2, 6, Ui.ROW_HOVER);
+                Ui.round(g, x + 4, y, SIDE - 8, step() - 2, 6, Ui.ROW_HOVER);
             }
             g.drawString(this.font, sideName(i), x + 9, y + 3, on || hover ? Ui.TEXT : Ui.MUTED, false);
             // Rechts steht, wie viele Funktionen gerade an sind.
@@ -419,7 +424,7 @@ public class MenuScreen extends Screen {
         }
         int categories = Module.Category.values().length;
         for (int i = 0; i < sideCount(); i++) {
-            if (!Ui.inside(mx, my, left() + 4, sideY(i), SIDE - 8, STEP - 2)) {
+            if (!Ui.inside(mx, my, left() + 4, sideY(i), SIDE - 8, step() - 2)) {
                 continue;
             }
             if (i > categories) {
