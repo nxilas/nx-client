@@ -562,6 +562,38 @@ namespace NxLauncher
             return result;
         }
 
+        private static readonly string[] Recommended = {
+            "sodium", "lithium", "iris", "ferrite-core", "modmenu", "immediatelyfast",
+            "entityculling", "sodium-extra", "dynamic-fps", "appleskin", "cloth-config",
+            "yacl", "controlling", "flashback"
+        };
+
+        /// <summary>Kuratierte Mods, die für fast alle Spieler gut sind. Wird beim leeren Suchfeld gezeigt.</summary>
+        public static async Task<ModPage> Suggested(ContentKind kind)
+        {
+            if (kind != ContentKind.Mod)
+            {
+                return await Search(kind, "", "relevance", 0);
+            }
+            string ids = "[" + string.Join(",", Array.ConvertAll(Recommended, s => "\"" + s + "\"")) + "]";
+            string url = "https://api.modrinth.com/v2/projects?ids=" + Uri.EscapeDataString(ids);
+            var arr = Json().Deserialize<List<Dictionary<string, object>>>(await Installer.Http.GetStringAsync(url));
+            var result = new ModPage { Total = arr.Count };
+            foreach (Dictionary<string, object> p in arr)
+            {
+                result.Hits.Add(new ModHit
+                {
+                    ProjectId = Text(p, "id"),
+                    Title = Text(p, "title"),
+                    Description = Text(p, "description"),
+                    IconUrl = Text(p, "icon_url"),
+                    Downloads = Convert.ToInt64(p["downloads"])
+                });
+            }
+            result.Hits.Sort((a, b) => b.Downloads.CompareTo(a.Downloads));
+            return result;
+        }
+
         public static async Task<Bitmap> LoadIcon(string url)
         {
             if (string.IsNullOrEmpty(url))

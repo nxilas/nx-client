@@ -276,7 +276,10 @@ namespace NxLauncher
             try
             {
                 present = manager.InstalledProjects();
-                result = await ModManager.Search(kind, search.Text.Trim(), Sorts[sort.SelectedIndex], page);
+                bool suggest = search.Text.Trim() == "" && page == 0;
+                result = suggest
+                    ? await ModManager.Suggested(kind)
+                    : await ModManager.Search(kind, search.Text.Trim(), Sorts[sort.SelectedIndex], page);
             }
             catch (Exception ex)
             {
@@ -291,7 +294,12 @@ namespace NxLauncher
             {
                 return;
             }
+            bool suggesting = search.Text.Trim() == "" && page == 0 && kind == ContentKind.Mod;
             Clear(result.Hits.Count == 0 ? L.T("Nichts gefunden für Minecraft ", "Nothing found for Minecraft ") + Installer.Game + "." : null);
+            if (suggesting && result.Hits.Count > 0)
+            {
+                status(L.T("Empfohlen für alle Spieler", "Recommended for all players"));
+            }
             list.Controls.AddRange(result.Hits.Select(h => (Control)HitRow(manager, h, present.Contains(h.ProjectId))).ToArray());
             int pages = Math.Max(1, (result.Total + ModManager.PageSize - 1) / ModManager.PageSize);
             next.Visible = page + 1 < pages;
