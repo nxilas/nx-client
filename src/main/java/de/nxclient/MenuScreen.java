@@ -341,11 +341,11 @@ public class MenuScreen extends Screen {
         int count = Module.Category.values().length;
         return i == 0 ? Lang.t("Alle", "All") : i <= count ? Module.Category.values()[i - 1].title()
                 : i == count + 1 ? Lang.t("Farben", "Colors") : i == count + 2 ? Lang.t("Fadenkreuz", "Crosshair")
-                : i == count + 3 ? "Shader" : i == count + 4 ? Lang.t("Kosmetik", "Cosmetics") : Lang.t("UI-Farbe", "UI color");
+                : i == count + 3 ? "Shader" : i == count + 4 ? Lang.t("Kosmetik", "Cosmetics") : i == count + 5 ? Lang.t("UI-Farbe", "UI color") : Lang.t("Totem", "Totem");
     }
 
     private static int sideCount() {
-        return Module.Category.values().length + 6;
+        return Module.Category.values().length + 7;
     }
 
     private void sidebar(GuiGraphics g, int mouseX, int mouseY) {
@@ -426,7 +426,8 @@ public class MenuScreen extends Screen {
                 open(i == categories + 1 ? new PaintScreen(this)
                         : i == categories + 2 ? new CrosshairScreen(this)
                         : i == categories + 3 ? new ShaderScreen(this)
-                        : i == categories + 4 ? new CosmeticsScreen(this) : new UiColorScreen(this));
+                        : i == categories + 4 ? new CosmeticsScreen(this)
+                        : i == categories + 5 ? new UiColorScreen(this) : new TotemEditorScreen(this));
                 return true;
             }
             tab = i == 0 ? null : Module.Category.values()[i - 1];
