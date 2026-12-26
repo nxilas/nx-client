@@ -47,3 +47,17 @@ feather|Feder|Feather
 paw|Pfote|Paw
 target|Zielscheibe|Target
 tree|Weihnachtsbaum|Christmas tree
+lava|Lava|Lava
+nebula|Nebel|Nebula
+sunset|Sonnenuntergang|Sunset
+frost|Frost|Frost
+forest|Wald|Forest
+crimson|Blutrot|Crimson
+royal|Königlich|Royal
+void|Leere|Void
+toxic|Giftig|Toxic
+wave|Welle|Wave
+rainbow|Regenbogen|Rainbow
+ember|Glut|Ember
+star|Sternbild|Constellation
+autumn|Herbst|Autumn
