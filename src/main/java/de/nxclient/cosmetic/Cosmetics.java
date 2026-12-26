@@ -133,6 +133,23 @@ public final class Cosmetics {
         return CUSTOM_CAPES.get(ownName());
     }
 
+    /** Speichert ein selbst gemaltes Cape, lädt es sofort und zieht es an. Muss auf dem Spiel-Thread laufen. */
+    public static boolean applyCustomCape(byte[] png) {
+        try {
+            Files.createDirectories(customCapeFile().getParent());
+            Files.write(customCapeFile(), png);
+        } catch (IOException e) {
+            NxClient.LOGGER.warn("Eigenes Cape konnte nicht gespeichert werden", e);
+            return false;
+        }
+        register(ownName(), png);
+        if (!CUSTOM_CAPES.containsKey(ownName())) {
+            return false;
+        }
+        setOwn(new Look(Look.CUSTOM, own.wings(), own.hat(), own.aura()));
+        return true;
+    }
+
     /** Legt die eigenen Dateien zum Hochladen bereit (Ordner nx-freigabe). */
     public static boolean share() {
         try {

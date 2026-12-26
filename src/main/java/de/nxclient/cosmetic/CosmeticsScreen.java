@@ -523,6 +523,12 @@ public class CosmeticsScreen extends Screen {
             Ui.round(g, x0 + 5, fy, fw, 14, 5, pickerOpen ? Ui.ACCENT : fh ? Ui.MUTED : Ui.LINE);
             Ui.round(g, x0 + 8, fy + 2, 10, 10, 3, 0xFF000000 | chosen());
             g.drawString(this.font, Lang.t("Farbe wählen", "Pick color"), x0 + 22, fy + 3, Ui.TEXT, true);
+        } else if (tab == 0) {
+            int fw = x1 - x0 - 10;
+            int fy = ay - 17;
+            boolean fh = Ui.inside(mouseX, mouseY, x0 + 5, fy, fw, 14);
+            Ui.round(g, x0 + 5, fy, fw, 14, 5, fh ? Ui.MUTED : Ui.LINE);
+            Ui.centered(g, Lang.t("Cape malen", "Draw a cape"), (x0 + x1) / 2, fy + 3, Ui.TEXT);
         }
         Ui.button(g, "<", x0 + 5, ay, 18, 13, Ui.inside(mouseX, mouseY, x0 + 5, ay, 18, 13));
         Ui.button(g, ">", x1 - 23, ay, 18, 13, Ui.inside(mouseX, mouseY, x1 - 23, ay, 18, 13));
@@ -737,6 +743,11 @@ public class CosmeticsScreen extends Screen {
         if (colorable(tab) && Ui.inside(mx, my, previewX() + 5, ay - 17, left() + w() - previewX() - 15, 14)) {
             pickerOpen = true;
             Ui.click();
+            return true;
+        }
+        if (tab == 0 && Ui.inside(mx, my, previewX() + 5, ay - 17, left() + w() - previewX() - 15, 14)) {
+            Ui.click();
+            Minecraft.getInstance().setScreen(new CapeEditorScreen(this));
             return true;
         }
         if (Ui.inside(mx, my, previewX() + 5, ay, 18, 13) || Ui.inside(mx, my, left() + w() - 23, ay, 18, 13)) {
