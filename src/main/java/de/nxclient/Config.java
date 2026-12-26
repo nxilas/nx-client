@@ -49,6 +49,9 @@ public final class Config {
                     }
                 }
             }
+            if (root.has("uiAccent")) {
+                Ui.setAccent(root.get("uiAccent").getAsInt());
+            }
             Overlays.loadColors(
                     root.has("chunkColor") ? root.get("chunkColor").getAsInt() : Overlays.chunkColor() & 0xFFFFFF,
                     root.has("hitboxColor") ? root.get("hitboxColor").getAsInt() : Overlays.hitboxColor() & 0xFFFFFF);
@@ -84,6 +87,7 @@ public final class Config {
         root.addProperty("chunkColor", Overlays.chunkColor() & 0xFFFFFF);
         root.addProperty("hitboxColor", Overlays.hitboxColor() & 0xFFFFFF);
         root.add("blocks", BlockMarks.toJson());
+        root.addProperty("uiAccent", Ui.accent() & 0xFFFFFF);
         for (Module m : Module.values()) {
             JsonObject o = new JsonObject();
             o.addProperty("enabled", m.enabled);

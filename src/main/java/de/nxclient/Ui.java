@@ -17,6 +17,12 @@ import java.util.Map;
 public final class Ui {
     public static int ACCENT = 0xFF9A4DFF;
     public static int ACCENT_DARK = 0xFF4C1F8F;
+    public static final int ACCENT_DEFAULT = 0xFF9A4DFF;
+
+    public static int accent() {
+        return ACCENT;
+    }
+
     public static final int BG_TOP = 0xFF120A1F;
     public static final int BG_BOTTOM = 0xFF050308;
     public static final int PANEL = 0xF2110D18;
