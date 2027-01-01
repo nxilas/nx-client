@@ -197,6 +197,7 @@ public class MenuScreen extends Screen {
             case CHUNKS -> Items.GLASS;
             case HITBOXES -> Items.ARMOR_STAND;
             case HEARTS -> Items.APPLE;
+            case SMALL_ITEMS -> Items.STICK;
             case BLOCKS -> Items.ANCIENT_DEBRIS;
         };
     }
@@ -212,6 +213,7 @@ public class MenuScreen extends Screen {
                 : m == Module.MUSIC ? Music.placeName() : m == Module.HOPPER ? HopperSpeed.label()
                 : m == Module.GROWTH ? Lang.t("Liste", "List")
                 : m == Module.CHUNKS || m == Module.HITBOXES ? Lang.t("Farbe", "Color")
+                : m == Module.SMALL_ITEMS ? Lang.t("Größe", "Size")
                 : m == Module.BLOCKS ? Lang.t("Liste", "List") : null;
     }
 
@@ -488,6 +490,9 @@ public class MenuScreen extends Screen {
             Ui.click();
             Minecraft.getInstance().setScreen(new ColorScreen(this, Lang.t("Hitboxen", "Hitboxes"),
                     Overlays::hitboxColor, Overlays::setHitboxColor));
+        } else if (onExtra && m == Module.SMALL_ITEMS) {
+            Ui.click();
+            Minecraft.getInstance().setScreen(new SmallItemsScreen(this));
         } else if (onExtra && m == Module.BLOCKS) {
             Ui.click();
             Minecraft.getInstance().setScreen(new BlockEspScreen(this));
