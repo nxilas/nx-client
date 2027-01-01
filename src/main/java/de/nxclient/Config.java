@@ -49,6 +49,9 @@ public final class Config {
                     }
                 }
             }
+            if (root.has("smallItems")) {
+                SmallItems.setRaw(root.get("smallItems").getAsFloat());
+            }
             if (root.has("uiAccent")) {
                 Ui.setAccent(root.get("uiAccent").getAsInt());
             }
@@ -88,6 +91,7 @@ public final class Config {
         root.addProperty("hitboxColor", Overlays.hitboxColor() & 0xFFFFFF);
         root.add("blocks", BlockMarks.toJson());
         root.addProperty("uiAccent", Ui.accent() & 0xFFFFFF);
+        root.addProperty("smallItems", SmallItems.raw());
         for (Module m : Module.values()) {
             JsonObject o = new JsonObject();
             o.addProperty("enabled", m.enabled);

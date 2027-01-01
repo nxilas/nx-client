@@ -45,6 +45,7 @@ public enum Module {
             "Hitboxes", "Hitboxes of all players, pick the color", Category.OPTIK, false),
     HEARTS("Leben über Kopf", "Lebenspunkte anderer Spieler anzeigen",
             "Health above head", "Show other players' health", Category.OPTIK, false),
+    SMALL_ITEMS("Kleine Items", "Item in der Hand kleiner", "Small items", "Smaller held item", Category.OPTIK, false),
 
     P_TOTEM("Totem-Partikel", "Beim Totem-Pop",
             "Totem particles", "When a totem pops", Category.PARTICLES, true),
